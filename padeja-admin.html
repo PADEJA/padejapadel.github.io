@@ -244,18 +244,18 @@
           <div class="mini" id="kEmpty" style="margin-top:10px"></div>
         </div>
         <div class="card">
-          <h2>Kiosk target version</h2>
-          <p class="sub">Kiosks move to the chosen version just after start-up or between 2am and 5am, or within a few minutes if you ask for it straight away. They always wait for a match to finish. A kiosk target beats a club target, which beats the target for all. Try a new version on one kiosk first. Android will not install a lower build number: to go back, publish the old code as a new higher release (the kiosk rollback script) and choose that.</p>
+          <h2>Push an update</h2>
+          <p class="sub">Kiosks only install a version you choose here (or on a single kiosk): publishing a release installs nothing. They call in every couple of minutes from any network, so clubs can be anywhere. <b>Push now</b> installs at the next call, waiting for a match to finish unless you tick the box. <b>Set for later</b> installs just after start-up or between 2am and 5am. A kiosk that is offline picks it up when it is back. Try a new version on one kiosk first. Android will not install a lower build number: to go back, publish the old code as a new higher release (the kiosk rollback script) and push that.</p>
+          <label class="mini" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input type="checkbox" id="kForce"> Push now even if a match is being played</label>
           <div class="two">
             <div class="field"><label for="kFleetTarget">All kiosks</label><select id="kFleetTarget"></select></div>
-            <div class="field"><label>&nbsp;</label><button class="btn" id="kFleetApply">Apply to all kiosks</button></div>
+            <div class="field"><label>&nbsp;</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="kFleetPush">Push now to all</button><button class="btn alt" id="kFleetApply">Set for later</button></div></div>
           </div>
           <div class="two">
-            <div class="field"><label for="kClubTargetClub">Club</label><select id="kClubTargetClub"></select></div>
+            <div class="field"><label for="kClubTargetClub">One club</label><select id="kClubTargetClub"></select></div>
             <div class="field"><label for="kClubTargetVer">Version</label><select id="kClubTargetVer"></select></div>
           </div>
-          <button class="btn alt sm" id="kClubApply">Apply to this club's kiosks</button>
-          <label class="mini" style="display:flex;gap:8px;align-items:center;margin-top:12px"><input type="checkbox" id="kNow"> Install straight away (otherwise at the next start-up or overnight)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="kClubPush">Push now to this club</button><button class="btn alt sm" id="kClubApply">Set for later</button></div>
           <div class="err" id="kUpdMsg"></div>
         </div>
         <div class="card">
@@ -310,7 +310,10 @@
     <div class="field"><label for="kActive">Active</label><select id="kActive"><option value="true">Active</option><option value="false">Disabled (no updates)</option></select></div>
   </div>
   <div class="field"><label for="kTarget">Target version (this kiosk only)</label><select id="kTarget"></select></div>
-  <label class="mini" style="display:flex;gap:8px;align-items:center;margin-bottom:12px"><input type="checkbox" id="kDevNow"> Install straight away</label>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 14px">
+    <button class="btn sm" id="kPush">Push this version now</button>
+    <label class="mini" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="kDevForce"> even if a match is being played</label>
+  </div>
   <div class="field"><label for="kNotes">Notes</label><textarea id="kNotes" rows="2" maxlength="500"></textarea></div>
   <div class="err" id="kMsg"></div>
   <div class="actions">
@@ -748,14 +751,28 @@ function kioskOnline(d){ return d.last_seen_at && (Date.now() - new Date(d.last_
 function kioskStatus(d){
   if(!d.active) return { key:'disabled', label:'Disabled', cls:'' };
   if(!kioskOnline(d)) return { key:'offline', label:'Offline', cls:'bad' };
-  if(d.can_install === false || d.can_reopen === false) return { key:'attention', label:'Needs permission', cls:'bad' };
-  var t = kioskTarget(d);
+  var t = kioskTarget(d), wanting = !!t && d.app_version_name !== t;
+  if(wanting && d.update_status === 'failed') return { key:'failed', label:'Update failed', cls:'bad' };
+  if(wanting && d.update_status === 'needs_tap') return { key:'failed', label:'Needs a tap on site', cls:'bad' };
+  if(d.can_install === false || d.can_reopen === false) return { key:'attention', label:'Needs setup on site', cls:'bad' };
   if(!t) return { key:'untargeted', label:'No version chosen', cls:'info' };
-  if(d.app_version_name !== t) return { key:'behind', label:d.update_requested_at ? 'Update requested' : 'Update pending', cls:'warn' };
+  if(wanting) return { key:'behind', label:d.update_status === 'installing' ? 'Updating' : d.update_requested_at ? 'Pushed' : 'Update pending', cls:'warn' };
   return { key:'ok', label:'Up to date', cls:'good' };
 }
+// Can this kiosk be updated with nobody at the club?
+function kioskReadiness(d){
+  if(d.can_install == null || d.can_reopen == null) return '';
+  if(d.can_install && d.can_reopen) return '<div style="margin-top:4px"><span class="chip good">Hands-off updates</span></div>';
+  var why = [!d.can_install ? 'may not install updates' : '', !d.can_reopen ? 'may not reopen by itself' : ''].filter(Boolean).join(', ');
+  return '<div style="margin-top:4px"><span class="chip warn">Needs setup on site</span> <span class="mini">' + esc(why) + '</span></div>';
+}
+// "Push even during a match" arrives with sql/kiosk_push.sql. Unknown until a kiosk is listed: assume it is there.
+function kioskForceReady(){
+  var list = (S.kiosk && S.kiosk.devices) || [];
+  return !list.length || list.some(function(d){ return d.update_force !== undefined; });
+}
 function kioskLabel(d){ return d.nickname || ((d.manufacturer ? d.manufacturer + ' ' : '') + (d.model || 'Kiosk')); }
-var KIOSK_STATS = [['all','All kiosks'], ['ok','Up to date'], ['behind','Needs update'], ['attention','Needs permission'], ['offline','Offline']];
+var KIOSK_STATS = [['all','All kiosks'], ['ok','Up to date'], ['behind','Needs update'], ['failed','Update failed'], ['attention','Needs setup'], ['offline','Offline']];
 function renderKiosks(){
   var on = !!S.kiosk;
   $('kOff').classList.toggle('hidden', on);
@@ -785,7 +802,7 @@ function renderKiosks(){
     var st = kioskStatus(d), t = kioskTarget(d);
     return '<tr class="row">' +
       '<td><span class="chip ' + st.cls + '">' + esc(st.label) + '</span>' + (st.key !== 'ok' && d.update_note ? '<div class="mini">' + esc(d.update_note) + '</div>' : '') + '</td>' +
-      '<td><b>' + esc(kioskLabel(d)) + '</b><div class="mini">' + esc([d.manufacturer, d.model].filter(Boolean).join(' ')) + ' &middot; Android ' + esc(d.android_version || '?') + '</div></td>' +
+      '<td><b>' + esc(kioskLabel(d)) + '</b><div class="mini">' + esc([d.manufacturer, d.model].filter(Boolean).join(' ')) + ' &middot; Android ' + esc(d.android_version || '?') + '</div>' + kioskReadiness(d) + '</td>' +
       '<td>' + esc(kioskClubName(d.club_code)) + '</td>' +
       '<td>' + esc(d.app_version_name || '-') + '</td>' +
       '<td>' + (t ? esc(t) : '<span class="faint">none</span>') + '</td>' +
@@ -795,18 +812,15 @@ function renderKiosks(){
   }).join('');
   $('kEmpty').textContent = rows.length ? '' : (devices.length ? 'No kiosks match this filter.' : 'No kiosks have checked in yet. A kiosk on version 1.0.6 or later appears here a minute after it is opened and set up.');
 
-  var fleetSel = $('kFleetTarget'), clubSel = $('kClubTargetClub'), verSel = $('kClubTargetVer');
-  var keepClub = clubSel.value, keepVer = verSel.value;
-  // don't overwrite a choice the user is in the middle of making
-  if(document.activeElement !== fleetSel){
-    fleetSel.innerHTML = versionOptions(S.kiosk.fleet_target, 'No target (do not update)', S.kioskReleases);
-    fleetSel.value = S.kiosk.fleet_target || '';
-  }
-  clubSel.innerHTML = clubs.map(function(c){
+  $('kFleetTarget').innerHTML = versionOptions(S.kiosk.fleet_target, 'No fleet target', S.kioskReleases);
+  $('kFleetTarget').value = S.kiosk.fleet_target || '';
+  $('kClubTargetClub').innerHTML = clubs.map(function(c){
     return '<option value="' + esc(c.club_code) + '">' + esc(c.club_name) + (c.target_version_name ? ' (target ' + esc(c.target_version_name) + ')' : '') + '</option>'; }).join('') || '<option value="">(no clubs)</option>';
-  if(keepClub) clubSel.value = keepClub;
-  verSel.innerHTML = versionOptions(null, "Clear this club's target", S.kioskReleases);
-  verSel.value = keepVer;
+  $('kClubTargetVer').innerHTML = versionOptions(null, "Clear this club's target", S.kioskReleases);
+  KIOSK_PICKS.forEach(keepPick);
+  var forceReady = kioskForceReady();
+  $('kForce').disabled = !forceReady; $('kDevForce').disabled = !forceReady;
+  if(!forceReady){ $('kForce').checked = false; $('kDevForce').checked = false; }
 
   var onVer = {}; devices.forEach(function(d){ var v = d.app_version_name || '?'; onVer[v] = (onVer[v]||0) + 1; });
   $('kRelBody').innerHTML = S.kioskReleases.map(function(r, i){
@@ -828,7 +842,7 @@ function openKiosk(id){
   $('kActive').value = d.active ? 'true' : 'false';
   $('kTarget').innerHTML = versionOptions(d.target_version_name, 'Use the club target, or the one for all', S.kioskReleases);
   $('kTarget').value = d.target_version_name || '';
-  $('kDevNow').checked = false;
+  $('kDevForce').checked = false;
   $('kNotes').value = d.notes || '';
   $('kMsg').textContent = '';
   $('kDlg').showModal();
@@ -841,7 +855,6 @@ async function saveKiosk(){
     await rpc('kiosk_admin_update_device', { p_device_id: d.id, p_patch: {
       nickname: $('kNick').value.trim() || null, notes: $('kNotes').value.trim() || null,
       active: $('kActive').value === 'true', target_version_name: v } });
-    if($('kDevNow').checked) await rpc('kiosk_admin_set_target', { p_scope:'device', p_id:d.id, p_version:v, p_now:true });
     $('kDlg').close(); await refresh();
   }catch(e){ $('kMsg').textContent = 'Could not save: ' + e.message; }
   $('kSave').disabled = false;
@@ -852,17 +865,51 @@ async function deleteKiosk(){
   try{ await rpc('kiosk_admin_delete_device', { p_device_id: d.id }); $('kDlg').close(); await refresh(); }
   catch(e){ $('kMsg').textContent = 'Could not delete: ' + e.message; }
 }
-async function setKioskTarget(scope, id, version, question){
-  var now = $('kNow').checked;
-  if(!confirm(question + (now && version ? '\n\nThey will install it within a few minutes (after any match).' : version ? '\n\nThey will install it at their next start-up or overnight.' : ''))) return;
+var KIOSK_PICKS = ['kFleetTarget', 'kClubTargetClub', 'kClubTargetVer'];
+function kioskMessage(text, good){ $('kUpdMsg').className = good ? 'err ok' : 'err'; $('kUpdMsg').textContent = text; }
+function clearKioskPicks(){ KIOSK_PICKS.forEach(function(id){ $(id).removeAttribute('data-picked'); }); }
+// Before sql/kiosk_push.sql is applied there is no push function; the older "set target, now" still pushes (it cannot force).
+async function sendKioskPush(scope, id, version, force){
+  try{ return await rpc('kiosk_admin_push_update', { p_scope:scope, p_id:id, p_version:version, p_force:!!force }); }
+  catch(e){
+    if(!/PGRST202|^404/.test(e.message)) throw e;
+    if(force) throw new Error('Pushing during a match needs sql/kiosk_push.sql in the database. Untick the box to push.');
+    await rpc('kiosk_admin_set_target', { p_scope:scope, p_id:id, p_version:version, p_now:true });
+    return null;
+  }
+}
+async function pushKiosks(scope, id, version, force, who){
+  if(!version) return kioskMessage('Choose a version to push.');
+  var warn = force ? '\n\nKiosks will restart even if a match is being played.' : '\n\nThey wait until no match is being played.';
+  var wider = scope === 'fleet' ? ' This replaces any club or single-kiosk targets.' : (scope === 'club' ? ' This replaces any single-kiosk targets at the club.' : '');
+  if(!confirm('Push version ' + version + ' to ' + who + ' now?' + wider + warn)) return;
   try{
-    await rpc('kiosk_admin_set_target', { p_scope:scope, p_id:id, p_version:version, p_now: now && !!version });
-    $('kNow').checked = false; $('kUpdMsg').className = 'err ok'; $('kUpdMsg').textContent = 'Saved.'; await refresh();
-  }catch(e){ $('kUpdMsg').className = 'err'; $('kUpdMsg').textContent = 'Could not save: ' + e.message; }
+    var n = await sendKioskPush(scope, id, version, force);
+    clearKioskPicks(); await refresh();
+    kioskMessage('Pushed ' + version + (n == null ? '' : ' to ' + n + ' kiosk' + (n === 1 ? '' : 's')) + '. Online kiosks start within a few minutes: watch their status above.', true);
+  }catch(e){ kioskMessage('Could not push: ' + e.message); }
+}
+async function pushKiosk(){
+  var d = S.kioskEditing; if(!d) return;
+  var v = $('kTarget').value;
+  if(!v){ $('kMsg').textContent = 'Choose the version to push.'; return; }
+  var force = $('kDevForce').checked;
+  if(!confirm('Push version ' + v + ' to "' + kioskLabel(d) + '" now?' + (force ? '\n\nIt will restart even if a match is being played.' : ''))) return;
+  $('kPush').disabled = true;
+  try{ await sendKioskPush('device', d.id, v, force); $('kDlg').close(); await refresh(); }
+  catch(e){ $('kMsg').textContent = 'Could not push: ' + e.message; }
+  $('kPush').disabled = false;
+}
+async function setKioskTarget(scope, id, version, question){
+  if(!confirm(question)) return;
+  try{
+    await rpc('kiosk_admin_set_target', { p_scope:scope, p_id:id, p_version:version, p_now:false });
+    clearKioskPicks(); await refresh(); kioskMessage('Saved.', true);
+  }catch(e){ kioskMessage('Could not save: ' + e.message); }
 }
 function applyKioskFleet(){
   var v = $('kFleetTarget').value || null;
-  setKioskTarget('fleet', null, v, v ? 'Move EVERY kiosk to version ' + v + '?' : 'Remove the target for all kiosks? They keep the version they have.');
+  setKioskTarget('fleet', null, v, v ? 'Set version ' + v + ' for all kiosks?\n\nEach installs it just after start-up or between 2am and 5am. Club and single-kiosk targets still override it.' : 'Clear the target for all kiosks? They keep the version they have.');
 }
 function applyKioskClub(){
   var club = $('kClubTargetClub').value, v = $('kClubTargetVer').value || null;
@@ -1134,6 +1181,10 @@ function wire(){
   $('kBody').addEventListener('click', function(e){ var b = e.target.closest('[data-kedit]'); if(b) openKiosk(b.getAttribute('data-kedit')); });
   $('kSave').onclick = saveKiosk; $('kDelete').onclick = deleteKiosk; $('kCancel').onclick = function(){ $('kDlg').close(); };
   $('kFleetApply').onclick = applyKioskFleet; $('kClubApply').onclick = applyKioskClub;
+  $('kFleetPush').onclick = function(){ pushKiosks('fleet', null, $('kFleetTarget').value, $('kForce').checked, 'EVERY kiosk'); };
+  $('kClubPush').onclick = function(){ var c = $('kClubTargetClub').value; if(c) pushKiosks('club', c, $('kClubTargetVer').value, $('kForce').checked, 'every kiosk at ' + kioskClubName(c)); };
+  $('kPush').onclick = pushKiosk;
+  KIOSK_PICKS.forEach(function(id){ $(id).addEventListener('change', function(){ $(id).setAttribute('data-picked', $(id).value); }); });
   setInterval(function(){ if(S.devicesLoaded && DEVICE_VIEWS.indexOf(S.view) >= 0 && !$('editDlg').open && !$('kDlg').open) refresh().catch(function(){}); }, 60000);
 }
 
