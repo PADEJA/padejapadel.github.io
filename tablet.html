@@ -1,0 +1,94 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Your court code · Padeja Live</title>
+<meta name="description" content="Open your court tablet code in Padeja Live." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;700;800;900&display=swap" rel="stylesheet" />
+<!--
+  Opened by the QR code on a Padeja court tablet: tablet.html?code=XXXX
+  It hands the code to the Padeja Live phone app (padeja://tablet?code=XXXX), which fills in "court tablet code" on the
+  match set-up screen. The code stays on screen to type in for older app versions.
+  Colours and type: DESIGN.md section 3.6 (public web).
+-->
+<style>
+  :root{ --bg:#0D1B2A; --panel:#12243A; --deep:#0F1E30; --teal:#00D4AA; --text:#EAF2FF; --dim:#8EA6C4; --line:rgba(255,255,255,.08); }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);font-family:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;
+    min-height:100dvh;display:flex;align-items:center;justify-content:center;
+    padding:20px 16px calc(20px + env(safe-area-inset-bottom));}
+  .wrap{width:100%;max-width:420px;text-align:center}
+  .brand{font-weight:900;letter-spacing:3px;font-size:18px;margin-bottom:14px}
+  .brand span{color:var(--teal)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 18px}
+  .eyebrow{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--dim);text-transform:uppercase}
+  .code{font-size:clamp(34px,15vw,62px);font-weight:900;letter-spacing:.14em;padding:10px 0 12px .14em;overflow-wrap:anywhere}
+  .btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:900;
+    text-decoration:none;cursor:pointer;margin-top:10px}
+  .primary{background:var(--teal);color:#000}
+  .ghost{background:var(--deep);color:var(--text);border:1px solid var(--line)}
+  .help{color:var(--dim);font-size:14px;line-height:1.55;margin-top:16px}
+  .help b{color:var(--text)}
+  .stores{display:flex;gap:10px;margin-top:6px}
+  .stores .btn{font-size:14px;padding:13px 8px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">PADEJA <span>LIVE</span></div>
+
+  <div id="found" class="card hidden">
+    <div class="eyebrow">Your court tablet code</div>
+    <div id="code" class="code"></div>
+    <a id="open" class="btn primary" href="#">Open in Padeja Live</a>
+    <button id="copy" class="btn ghost" type="button">Copy code</button>
+    <p class="help">Code not filled in? Type it under <b>Court tablet code</b> on the match set-up screen, add your players
+      and start. The tablet shows your match.</p>
+    <p class="help">Don't have the app yet?</p>
+    <div class="stores">
+      <a class="btn ghost" href="https://apps.apple.com/gb/app/padeja-padel-score-tracker/id6773087938">App Store</a>
+      <a class="btn ghost" href="https://play.google.com/store/apps/details?id=com.padelpals.score">Google Play</a>
+    </div>
+  </div>
+
+  <div id="missing" class="card hidden">
+    <div class="eyebrow">No code in this link</div>
+    <p class="help">Tap <b>Generate Session Code</b> on the court tablet and scan the new QR code.</p>
+  </div>
+</div>
+
+<script>
+  // The tablet makes 4 characters; a code typed on it can be up to 12 letters, numbers and hyphens.
+  const code = (new URLSearchParams(location.search).get("code") || "").trim().toUpperCase();
+  const $ = (id) => document.getElementById(id);
+
+  if (!/^[A-Z0-9-]{1,12}$/.test(code)) {
+    $("missing").classList.remove("hidden");
+  } else {
+    $("found").classList.remove("hidden");
+    $("code").textContent = code;
+
+    // Android: an intent link opens the app, or its Play Store page when it is not installed.
+    // iPhone: the app's own link.
+    const play = "https://play.google.com/store/apps/details?id=com.padelpals.score";
+    $("open").href = /Android/i.test(navigator.userAgent)
+      ? "intent://tablet?code=" + code + "#Intent;scheme=padeja;package=com.padelpals.score;" +
+        "S.browser_fallback_url=" + encodeURIComponent(play) + ";end"
+      : "padeja://tablet?code=" + code;
+
+    $("copy").addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(code);
+        $("copy").textContent = "Copied";
+      } catch (e) {
+        $("copy").textContent = "Press and hold the code to copy it";
+      }
+    });
+  }
+</script>
+</body>
+</html>
