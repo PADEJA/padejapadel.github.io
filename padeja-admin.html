@@ -172,17 +172,18 @@
     <!-- ---------- updates ---------- -->
     <section id="viewUpdates" class="hidden">
       <div class="card">
-        <h2>Fleet target version</h2>
-        <p class="sub">Every tablet is moved to this version when no match is in progress and its court has been quiet for 2 minutes. A club or single-tablet target overrides it. Android will not install a lower build number: to go back, publish the old code as a new higher release (the release workflow's rollback) and target that.</p>
+        <h2>Push an update</h2>
+        <p class="sub">Tablets only install a version you choose here (or on a single tablet): nothing updates by itself. They call in about once a minute from any network, so clubs can be anywhere. <b>Push now</b> installs straight away, waiting for a match to finish unless you tick the box. <b>Set for later</b> installs when each court has been quiet for 2 minutes. A tablet that is offline picks it up when it is back. Try a new version on one tablet first. Android will not install a lower build number: to go back, publish the old code as a new higher release (the release workflow's rollback) and push that.</p>
+        <label class="mini" style="display:flex;gap:8px;align-items:center;margin-bottom:14px"><input type="checkbox" id="pushForce"> Push now even if a match is on screen</label>
         <div class="two">
-          <div class="field"><label>Fleet target</label><select id="fleetTarget"></select></div>
-          <div class="field"><label>&nbsp;</label><button class="btn" id="fleetApply">Apply to all tablets</button></div>
+          <div class="field"><label>All tablets</label><select id="fleetTarget"></select></div>
+          <div class="field"><label>&nbsp;</label><div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" id="fleetPush">Push now to all</button><button class="btn alt" id="fleetApply">Set for later</button></div></div>
         </div>
         <div class="two">
-          <div class="field"><label>Club target</label><select id="clubTargetClub"></select></div>
+          <div class="field"><label>One club</label><select id="clubTargetClub"></select></div>
           <div class="field"><label>Version</label><select id="clubTargetVer"></select></div>
         </div>
-        <button class="btn alt sm" id="clubApply">Apply to this club's tablets</button>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="clubPush">Push now to this club</button><button class="btn alt sm" id="clubApply">Set for later</button></div>
         <div class="err" id="updMsg"></div>
       </div>
       <div class="card">
@@ -303,6 +304,10 @@
   </div>
   <div class="mini" id="ePair" style="margin:-4px 0 10px"></div>
   <div class="field"><label>Target version (this tablet only)</label><select id="eTarget"></select></div>
+  <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 14px">
+    <button class="btn sm" id="ePush">Push this version now</button>
+    <label class="mini" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="eForce"> even if a match is on screen</label>
+  </div>
   <div class="field"><label>Notes</label><textarea id="eNotes" rows="2" maxlength="500"></textarea></div>
   <div class="err" id="eMsg"></div>
   <div class="actions">
@@ -393,9 +398,20 @@ async function api(method, path, body, retried){
 }
 function rpc(fn, args){ return api('POST', 'rpc/' + fn, args || {}); }
 
+// The extra columns exist once sql/remote_updates.sql is applied; until then the list loads without them.
+async function loadDevices(){
+  var tail = '&order=last_seen_at.desc.nullslast&limit=2000';
+  try{
+    var rows = await api('GET', 'court_devices?select=' + DEV_COLS + ',can_install,can_reopen,update_pushed_at' + tail);
+    S.pushReady = true; return rows;
+  }catch(e){
+    var plain = await api('GET', 'court_devices?select=' + DEV_COLS + tail);
+    S.pushReady = false; return plain;
+  }
+}
 async function loadAll(){
   var r = await Promise.all([
-    api('GET', 'court_devices?select=' + DEV_COLS + '&order=last_seen_at.desc.nullslast&limit=2000'),
+    loadDevices(),
     api('GET', 'clubs?select=id,name&order=name&limit=2000'),
     api('GET', 'courts?select=club_id,name&active=eq.true&order=sort_order&limit=2000'),
     api('GET', 'court_club_settings?select=club_id,target_version_name,idle_enabled,idle_after_seconds&limit=2000'),
@@ -436,6 +452,7 @@ function statusOf(d){
   if(!d.club_id) return { key:'unassigned', label:'Unassigned', cls:'info' };
   if(!isOnline(d)) return { key:'offline', label:'Offline', cls:'bad' };
   if(d.update_status === 'failed') return { key:'failed', label:'Update failed', cls:'bad' };
+  if(d.update_status === 'needs_tap') return { key:'failed', label:'Needs a tap on site', cls:'bad' };
   var t = effectiveTarget(d);
   if(t && d.app_version_name !== t) return { key:'behind', label:d.update_status ? 'Updating' : 'Update pending', cls:'warn' };
   if(!t && latestName() && d.app_version_name !== latestName()) return { key:'behind', label:'Behind latest', cls:'warn' };
@@ -452,6 +469,14 @@ function deviceLabel(d){
 }
 function deviceId(d){
   return d.serial ? 'Serial ' + d.serial : (d.android_id ? 'Android ID ' + d.android_id : 'No id yet');
+}
+// Can this tablet be updated with nobody at the club? (Reported by app 1.2.0 or later.)
+function remoteReadiness(d){
+  if(!S.pushReady) return '';
+  if(d.can_install == null || d.can_reopen == null) return '<div style="margin-top:4px"><span class="chip">Older app: updates need a tap</span></div>';
+  if(d.can_install && d.can_reopen) return '<div style="margin-top:4px"><span class="chip good">Hands-off updates</span></div>';
+  var why = [!d.can_install ? 'needs a tap to install' : '', !d.can_reopen ? 'may not reopen by itself' : ''].filter(Boolean).join(', ');
+  return '<div style="margin-top:4px"><span class="chip warn">Needs setup on site</span> <span class="mini">' + esc(why) + '</span></div>';
 }
 
 // ============================ RENDER: TABLETS ============================
@@ -492,8 +517,8 @@ function renderDevices(){
     var batt = d.battery_pct == null ? '<span class="faint">-</span>' : esc(d.battery_pct) + '%' + (d.charging ? ' <span class="mini">charging</span>' : '');
     var wifi = d.wifi_rssi == null ? '<span class="faint">-</span>' : esc(d.wifi_rssi) + ' dBm';
     return '<tr class="row">' +
-      '<td><span class="chip ' + st.cls + '">' + esc(st.label) + '</span>' + (d.update_status === 'failed' && d.update_error ? '<div class="mini">' + esc(d.update_error) + '</div>' : '') + '</td>' +
-      '<td><b>' + esc(deviceLabel(d)) + '</b><div class="mini">' + esc(deviceId(d)) + (d.is_device_owner ? ' &middot; managed' : '') + '</div></td>' +
+      '<td><span class="chip ' + st.cls + '">' + esc(st.label) + '</span>' + ((d.update_status === 'failed' || d.update_status === 'needs_tap') && d.update_error ? '<div class="mini">' + esc(d.update_error) + '</div>' : '') + '</td>' +
+      '<td><b>' + esc(deviceLabel(d)) + '</b><div class="mini">' + esc(deviceId(d)) + (d.is_device_owner ? ' &middot; managed' : '') + '</div>' + remoteReadiness(d) + '</td>' +
       '<td>' + where + '</td>' +
       '<td>' + esc(d.app_version_name || '-') + '</td>' +
       '<td>' + (t ? esc(t) : '<span class="faint">none</span>') + '</td>' +
@@ -513,13 +538,22 @@ function versionOptions(selected, inheritLabel, releases){
   if(selected && !seen[selected]) h += '<option value="' + esc(selected) + '">' + esc(selected) + '</option>';
   return h;
 }
+// A refresh runs every minute: keep what the admin has picked but not yet pushed.
+function keepPick(id){
+  var el = $(id), chosen = el.getAttribute('data-picked');
+  if(chosen !== null && Array.prototype.some.call(el.options, function(o){ return o.value === chosen; })) el.value = chosen;
+}
 function renderUpdates(){
-  $('fleetTarget').innerHTML = versionOptions(S.fleetTarget, 'No fleet target (do not push)');
+  $('fleetTarget').innerHTML = versionOptions(S.fleetTarget, 'No fleet target');
   $('fleetTarget').value = S.fleetTarget || '';
   var inUse = {}; S.devices.forEach(function(d){ if(d.club_id) inUse[d.club_id] = true; });
   $('clubTargetClub').innerHTML = S.clubs.filter(function(c){ return inUse[c.id]; }).map(function(c){
     return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('') || '<option value="">(no club has tablets yet)</option>';
   $('clubTargetVer').innerHTML = versionOptions(null, 'Clear this club\'s target');
+  ['fleetTarget', 'clubTargetClub', 'clubTargetVer'].forEach(keepPick);
+  ['fleetPush', 'clubPush', 'ePush'].forEach(function(id){ $(id).disabled = !S.pushReady; });
+  if(!S.pushReady){ $('updMsg').className = 'err'; $('updMsg').textContent = 'Push now is not switched on in the database yet (sql/remote_updates.sql). Set for later still works.'; }
+  else if($('updMsg').textContent.indexOf('Push now is not switched on') === 0) $('updMsg').textContent = '';
   var onVer = {}; S.devices.forEach(function(d){ var v = d.app_version_name || '?'; onVer[v] = (onVer[v]||0) + 1; });
   $('relBody').innerHTML = S.releases.map(function(r, i){
     var first = (r.notes || '').split('\n').filter(function(l){ return l.trim() && !/^SHA-256/i.test(l) && !/^Padeja Court Tablet/i.test(l); })[0] || '';
@@ -543,7 +577,7 @@ function openEdit(id){
   $('eNotes').value = d.notes || '';
   $('eTarget').innerHTML = versionOptions(d.target_version_name, 'Use the club / fleet target');
   $('eTarget').value = d.target_version_name || '';
-  $('eMsg').textContent = ''; $('eMsg').className = 'err';
+  $('eMsg').textContent = ''; $('eMsg').className = 'err'; $('eForce').checked = false;
   fillCourts(); showPair();
   $('editDlg').showModal();
 }
@@ -582,18 +616,44 @@ async function deleteDevice(){
 }
 
 // ============================ UPDATE ACTIONS ============================
+function updMessage(text, good){ $('updMsg').className = good ? 'err ok' : 'err'; $('updMsg').textContent = text; }
+function clearPicks(){ ['fleetTarget', 'clubTargetClub', 'clubTargetVer'].forEach(function(id){ $(id).removeAttribute('data-picked'); }); }
+async function pushNow(scope, id, version, force, who){
+  if(!version) return updMessage('Choose a version to push.');
+  var warn = force ? '\n\nTablets will restart even if a match is on screen.' : '\n\nA tablet with a match on screen waits until it finishes.';
+  var wider = scope === 'fleet' ? ' This replaces any club or single-tablet targets.' : (scope === 'club' ? ' This replaces any single-tablet targets at the club.' : '');
+  if(!confirm('Push version ' + version + ' to ' + who + ' now?' + wider + warn)) return;
+  try{
+    var n = await rpc('court_admin_push_update', { p_scope:scope, p_id:id, p_version:version, p_force:!!force });
+    clearPicks(); await refresh();
+    updMessage('Pushed ' + version + ' to ' + n + ' tablet' + (n === 1 ? '' : 's') + '. Online tablets start within about a minute: watch their status under Tablets.', true);
+  }catch(e){ updMessage('Could not push: ' + e.message); }
+}
+async function pushDevice(){
+  var d = S.editing; if(!d) return;
+  var v = $('eTarget').value;
+  if(!v){ $('eMsg').textContent = 'Choose the version to push.'; return; }
+  var force = $('eForce').checked;
+  if(!confirm('Push version ' + v + ' to "' + deviceLabel(d) + '" now?' + (force ? '\n\nIt will restart even if a match is on screen.' : ''))) return;
+  $('ePush').disabled = true;
+  try{
+    await rpc('court_admin_push_update', { p_scope:'device', p_id:d.id, p_version:v, p_force:force });
+    $('editDlg').close(); await refresh();
+  }catch(e){ $('eMsg').textContent = 'Could not push: ' + e.message; }
+  $('ePush').disabled = !S.pushReady;
+}
 async function applyFleet(){
   var v = $('fleetTarget').value || null;
-  if(!confirm(v ? 'Move EVERY tablet to version ' + v + '?\n\nEach installs it when no match is in progress and its court has been quiet for 2 minutes.' : 'Stop pushing a fleet target? Tablets keep whatever version they have.')) return;
-  try{ await rpc('court_admin_set_target', { p_scope:'fleet', p_id:null, p_version:v }); $('updMsg').className = 'err ok'; $('updMsg').textContent = 'Saved.'; await refresh(); }
-  catch(e){ $('updMsg').className = 'err'; $('updMsg').textContent = 'Could not save: ' + e.message; }
+  if(!confirm(v ? 'Set version ' + v + ' for all tablets?\n\nEach installs it when no match is in progress and its court has been quiet for 2 minutes. Club and single-tablet targets still override it.' : 'Clear the target for all tablets? Tablets keep whatever version they have.')) return;
+  try{ await rpc('court_admin_set_target', { p_scope:'fleet', p_id:null, p_version:v }); clearPicks(); await refresh(); updMessage('Saved.', true); }
+  catch(e){ updMessage('Could not save: ' + e.message); }
 }
 async function applyClub(){
   var club = $('clubTargetClub').value, v = $('clubTargetVer').value || null;
   if(!club) return;
   if(!confirm((v ? 'Move every tablet at ' + (S.clubName[club]||'this club') + ' to ' + v : 'Clear the target for ' + (S.clubName[club]||'this club')) + '?')) return;
-  try{ await rpc('court_admin_set_target', { p_scope:'club', p_id:club, p_version:v }); $('updMsg').className = 'err ok'; $('updMsg').textContent = 'Saved.'; await refresh(); }
-  catch(e){ $('updMsg').className = 'err'; $('updMsg').textContent = 'Could not save: ' + e.message; }
+  try{ await rpc('court_admin_set_target', { p_scope:'club', p_id:club, p_version:v }); clearPicks(); await refresh(); updMessage('Saved.', true); }
+  catch(e){ updMessage('Could not save: ' + e.message); }
 }
 
 // ============================ STAFF PIN ============================
@@ -889,6 +949,10 @@ function wire(){
   $('eCourt').addEventListener('input', showPair);
   $('eSave').onclick = saveEdit; $('eDelete').onclick = deleteDevice; $('eCancel').onclick = function(){ $('editDlg').close(); };
   $('fleetApply').onclick = applyFleet; $('clubApply').onclick = applyClub;
+  $('fleetPush').onclick = function(){ pushNow('fleet', null, $('fleetTarget').value, $('pushForce').checked, 'EVERY tablet'); };
+  $('clubPush').onclick = function(){ var c = $('clubTargetClub').value; if(c) pushNow('club', c, $('clubTargetVer').value, $('pushForce').checked, 'every tablet at ' + (S.clubName[c] || 'this club')); };
+  $('ePush').onclick = pushDevice;
+  ['fleetTarget', 'clubTargetClub', 'clubTargetVer'].forEach(function(id){ $(id).addEventListener('change', function(){ $(id).setAttribute('data-picked', $(id).value); }); });
   $('pinSave').onclick = savePin; $('pinRemove').onclick = removePin;
   $('pinClub').addEventListener('change', function(){ $('pinNew').value = ''; $('pinAgain').value = ''; $('pinMsg').textContent = ''; showPinState(); });
   $('kReload').onclick = function(){ Promise.all([loadKioskReleases(), refresh()]).then(renderKiosks); };
