@@ -2,7 +2,7 @@
 
 The Padeja website and web apps — public pages, scoring/live pages, club consoles and the
 TV/clubhouse displays — as plain static HTML served by **GitHub Pages** at
-**https://app.padeja.com** (`CNAME`). The old `padejapadel.github.io` address redirects there.
+**https://app.padeja.com** (`CNAME`). Use that address only: the old `padejapadel.github.io` address returns 404 (the repo now lives under the `PADEJA` organisation).
 
 | | |
 |---|---|
@@ -18,7 +18,8 @@ TV/clubhouse displays — as plain static HTML served by **GitHub Pages** at
 | Public / legal | `index`, `get`, `privacy-policy`, `child-safety-standards`, `delete-account`, `reset-password` |
 | Live scoring | `live-scores`, `scorer`, `match`, `broadcast`, `court`, `display` |
 | Competitions | `competition`, `tournament`, `join-league`, `entry-paid`, `gkr-autumn-2026` |
-| Club tools | `clubconsole`, `clubmanager`, `hostmanager`, `host-console`, `county-console`, `padeja-club-dashboard`, `statements`, `storeadmin`, `booking`, `coaching`, `Benefits`, `Benefitsadmin` |
+| Admin console | `padeja-admin` is the front door (Home, Users, Devices). Plain-English guide: [`ADMIN-CONSOLE.md`](ADMIN-CONSOLE.md) |
+| Club tools | `clubconsole`, `clubmanager`, `hostmanager`, `host-console`, `county-console`, `padeja-club-dashboard`, `statements`, `storeadmin`, `booking`, `coaching`, `BPC-Benefits`, `Benefitsadmin` |
 | TV / clubhouse displays | `bpc-home`, `bpc-court?court=N`, `bpc-wall`, `padeja-display-brentwood`, `beaulieu-display`, `county-display`, `host-display`, `clubhouse-setup` → `clubhouse` |
 | Payments | `stripe-return`, `stripe-refresh` |
 | Assets | `promo/`, `sponsors/`, `team-logos/`, `padeja-og.jpg`, Padeja logos |
@@ -34,15 +35,50 @@ TV/clubhouse displays — as plain static HTML served by **GitHub Pages** at
 - `bpc_games_wall.html` and `trustpadel-display.html` were removed; anything that still
   links to them (e.g. the Android kiosk's default tile list) will 404.
 
+## Admin console and single sign-in
+
+**New here? Read [`ADMIN-CONSOLE.md`](ADMIN-CONSOLE.md)** (signing in, adding people, resetting passwords).
+
+`padeja-admin.html` is the front door. `padeja-console.js` gives every admin page the same
+sign-in, top bar and access rules, so one sign-in covers all of them. It is the one shared
+script on the site (other pages stay self-contained).
+
+- A new admin page: load supabase-js and `padeja-console.js`, add the page to `APPS` in that
+  file, and start with `await PadejaConsole.require('<id>')`.
+- What a person may open comes from the database function `console_my_access()`. The menu only
+  hides things: permissions are enforced by the database.
+- Super-admins open everything and manage people under **Users** (invite, password reset, access).
+- `storeadmin` and `Benefitsadmin` also still accept their passcodes.
+- Not part of the console: `padeja-club-dashboard` (a different Supabase project) and
+  `county-console` (event passcode).
+- The SQL, server functions and backups are in the private repo `PADEJA/padeja-admin-backend`
+  (workspace folder `padeja-admin-backend/`).
+
 ## Design
 
 Follow [`DESIGN.md`](DESIGN.md): section 3.5 for club TV pages (`bpc-*`, displays), 3.6 for
 public pages (`index`, `get`, `padeja-home`). Fonts: Hanken Grotesk on public pages; Saira
 for headings on club TV pages. Club pages may change the **accent colour only**.
 
-The design source of truth is the `padeja-design` repo (`jbrooker1/padeja-design`, private).
+The design source of truth is the `padeja-design` repo (`PADEJA/padeja-design`, private).
 The copy of `DESIGN.md` here is refreshed from it with `node scripts/sync.mjs --write`; edit
 colours there, not here.
+
+## Where everything is on GitHub
+
+All in the `PADEJA` organisation. "Private" ones need you to be signed in as a member.
+
+| Repository | In plain words | Who can see it |
+|---|---|---|
+| [`padejapadel.github.io`](https://github.com/PADEJA/padejapadel.github.io) | This website and the Admin console pages | Public |
+| [`padeja-admin-backend`](https://github.com/PADEJA/padeja-admin-backend) | Database and server code for the Admin console, with backups | Private |
+| [`padeja-design`](https://github.com/PADEJA/padeja-design) | Colours, fonts and layout rules | Private |
+| [`Padejafeed`](https://github.com/PADEJA/Padejafeed) / [`PadejaFeed-Android`](https://github.com/PADEJA/PadejaFeed-Android) | Main Padeja app, iPhone / Android | Private |
+| [`PadelScore`](https://github.com/PADEJA/PadelScore) / [`PadelScoreAndroid`](https://github.com/PADEJA/PadelScoreAndroid) | Scoring app, iPhone and Watch / Android and Wear | Private |
+| [`PadejaClubhouseApp`](https://github.com/PADEJA/PadejaClubhouseApp) | Clubhouse TV kiosk app | Private |
+| [`padeja-court-tablet`](https://github.com/PADEJA/padeja-court-tablet) | Court tablet app | Private |
+| [`PadejaStream`](https://github.com/PADEJA/PadejaStream) | Stream a match from a phone to YouTube | Private |
+| [`padeja-court-tablet-releases`](https://github.com/PADEJA/padeja-court-tablet-releases), [`padeja-kiosk-releases`](https://github.com/PADEJA/padeja-kiosk-releases) | Download files that tablets and kiosks update from | Public |
 
 ## Related projects in this workspace
 
@@ -53,5 +89,6 @@ published with it.
 |---|---|---|
 | `PadejaClubhouseApp/` | Android kiosk launcher for club TVs and tablets | In that folder: `powershell -ExecutionPolicy Bypass -File manual-build\build.ps1` produces `manual-build\out\PadejaClubhouse.apk` (tests: `manual-build\test.ps1`) |
 | `padeja-design/` | Design guide and colour tokens | `node scripts/generate.mjs` (drift check: `node scripts/check.mjs`) |
+| `padeja-admin-backend/` | Database and server code for the Admin console, with backups | Nothing to build: see its README |
 | `Padejafeed/`, `PadelScore/` | iOS apps | Xcode on a Mac |
 | `PadejaFeed-Android/`, `PadelScoreAndroid/`, `PadelScore/PadejaCourtTablet/` | Android apps | Android Studio, or `./gradlew assembleDebug` |

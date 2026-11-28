@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Padeja Club Console</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <style>
   :root{--bg:#0A1624;--card:#162035;--line:#22344d;--brand:#3BC8F5;--green:#35D6A4;--gold:#F5B83D;--sec:#8AA4C0;--white:#fff;--loss:#F56040}
   *{box-sizing:border-box}
@@ -81,11 +83,13 @@
 <div class="wrap" id="wrap"><div class="muted center" style="margin-top:40px">Loading…</div></div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
 const SUPABASE_URL = "https://odrckirnjavfptlfygbo.supabase.co";
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const sb = PadejaConsole.sb;
+let ACCESS=null;      // what this sign-in may open
 const $ = id => document.getElementById(id);
 const wrap = $("wrap");
 const esc = s => (s==null?"":String(s)).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -146,36 +150,25 @@ let MX=null;          // last loaded get_host_display (mexicano: players/rounds/
 let TAB="build";
 const FMT_LABEL={americano_fixed:"Americano",league:"League",mexicano:"Mexicano"};
 
-// ---------- boot ----------
-(async function(){ const {data:{session}}=await sb.auth.getSession(); session?home():login(); })();
-
-// ---------- auth ----------
-function login(){
-  wrap.innerHTML=`<div class="brandhero">${logoTag(70,20)}<div class="center">${wordmark("Club Console")}<div class="muted" style="margin-top:8px;max-width:300px">Sign in with your Padeja account to set up and run your club's competitions.</div></div></div>
-    <div class="card">
-      <input class="f" id="email" type="email" placeholder="Email" autocomplete="username">
-      <input class="f" id="pw" type="password" placeholder="Password" autocomplete="current-password">
-      <div class="err" id="le" style="display:none"></div>
-      <button class="btn" id="lb">Log in</button></div>`;
-  $("lb").onclick=doLogin; $("pw").addEventListener("keydown",e=>{if(e.key==="Enter")doLogin();});
-}
-async function doLogin(){
-  const email=$("email").value.trim(), password=$("pw").value; if(!email||!password)return;
-  $("lb").textContent="Signing in…"; $("lb").disabled=true;
-  const {error}=await sb.auth.signInWithPassword({email,password});
-  if(error){$("le").style.display="block";$("le").textContent=error.message;$("lb").textContent="Log in";$("lb").disabled=false;return;}
-  home();
-}
-async function logout(){ await sb.auth.signOut(); login(); }
+// ---------- boot (sign-in is shared with the other consoles) ----------
+(async function(){ ACCESS=await PadejaConsole.require("clubconsole"); home(); })();
 
 // ---------- home ----------
+// Organisers get their clubs' competitions. A super-admin sees every club's.
+async function myCompetitions(){
+  if(!ACCESS.is_super_admin){ const {data}=await sb.rpc("get_my_organiser_competitions"); return data||[]; }
+  const {data}=await sb.rpc("list_my_host_and_delegated_competitions");
+  const ids=new Set(CLUBS.map(c=>c.club_id));
+  return (data||[])
+    .filter(t=>!t.archived_at && t.status!=="cancelled" && (t.created_by===ACCESS.user_id || ids.has(t.main_club_id) || ids.has(t.venue_club_id) || ids.has(t.organiser_club_id)))
+    .map(t=>({tournament_id:t.id,name:t.name,variant:t.variant,status:t.status,share_code:t.share_code,main_club_id:t.main_club_id,organiser_club_id:t.organiser_club_id}));
+}
 async function home(){
-  wrap.innerHTML=`<div class="appbar"><div class="brandlock">${logoTag(36,11)}${wordmark("Club Console")}</div><button class="btn sec small" id="out">Log out</button></div><div id="h"><div class="muted">Loading…</div></div>`;
-  $("out").onclick=logout;
-  const {data:clubs}=await sb.rpc("get_my_organiser_clubs"); CLUBS=clubs||[];
+  wrap.innerHTML=`<div class="appbar"><div class="brandlock">${logoTag(36,11)}${wordmark("Club Console")}</div></div><div id="h"><div class="muted">Loading…</div></div>`;
+  CLUBS=ACCESS.organiser_clubs||[];
   const h=$("h");
   if(!CLUBS.length){ h.innerHTML=`<div class="card"><div class="muted">You're not set up as a club organiser yet. Ask Padeja to enable the Club Console for your club.</div></div>`; return; }
-  const {data:comps}=await sb.rpc("get_my_organiser_competitions");
+  const comps=await myCompetitions();
   h.innerHTML=`<button class="btn" id="newBtn">＋ New competition</button>
     <h2 class="sec">Your competitions</h2><div id="list"></div>`;
   $("newBtn").onclick=newComp;

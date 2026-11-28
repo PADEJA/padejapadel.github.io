@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Brentwood Benefits — Admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <style>
   :root {
     --ink:#0f172a; --muted:#64748b; --line:#e2e8f0; --brand:#16a34a; --brand-dark:#15803d;
@@ -69,6 +71,7 @@
     <div class="field"><input id="pw" type="password" placeholder="Admin password" autocomplete="current-password" /></div>
     <button id="loginBtn">Sign in</button>
     <div class="msg err" id="loginMsg"></div>
+    <p style="text-align:center;margin-bottom:0"><button class="ghost small" id="accountBtn">Sign in with your Padeja account</button></p>
   </div>
 
   <!-- APP -->
@@ -115,6 +118,8 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
   const SUPABASE_URL = "https://odrckirnjavfptlfygbo.supabase.co";
   const ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
@@ -128,14 +133,16 @@
   function flash(el, kind, text) { el.className = "msg show " + kind; el.textContent = text; }
   function clearMsg(el) { el.className = "msg"; }
 
+  let ACCOUNT = false;   // signed in with a Padeja super-admin account instead of the password
+
   async function call(action, extra) {
     const res = await fetch(API, {
       method: "POST",
-      headers: { apikey: ANON_KEY, Authorization: "Bearer " + ANON_KEY, "Content-Type": "application/json" },
+      headers: { apikey: ANON_KEY, Authorization: "Bearer " + (ACCOUNT ? await PadejaConsole.token() : ANON_KEY), "Content-Type": "application/json" },
       body: JSON.stringify(Object.assign({ key: KEY, action }, extra || {}))
     });
     const data = await res.json().catch(() => ({}));
-    if (res.status === 401) { logout(); throw new Error("Wrong password"); }
+    if (res.status === 401) { if (ACCOUNT) throw new Error("Not authorised. Reload and sign in again."); logout(); throw new Error("Wrong password"); }
     if (!res.ok) throw new Error(data.error || ("Error " + res.status));
     return data;
   }
@@ -300,8 +307,24 @@
   $("pw").addEventListener("keydown", (e) => { if (e.key === "Enter") doLogin(); });
   $("logoutBtn").addEventListener("click", logout);
 
-  // Auto sign-in if we already have a saved password.
+  // The shared Padeja Admin sign-in (super-admins).
+  async function openAccount() {
+    await PadejaConsole.require("benefits");
+    ACCOUNT = true; KEY = "";
+    $("logoutBtn").classList.add("hidden");   // the top bar signs out
+    $("login").classList.add("hidden"); $("app").classList.remove("hidden");
+    try { await load(); } catch (e) { flash($("partnersMsg"), "err", e.message); }
+  }
+  $("accountBtn").addEventListener("click", openAccount);
+
+  // Super-admins go straight in; otherwise a saved password still works.
   (async () => {
+    try {
+      if (await PadejaConsole.session()) {
+        const r = await PadejaConsole.sb.rpc("console_my_access");
+        if (!r.error && r.data.is_super_admin) { await openAccount(); return; }
+      }
+    } catch (e) {}
     if (!KEY) return;
     try { await load(); $("login").classList.add("hidden"); $("app").classList.remove("hidden"); }
     catch (e) { logout(); }

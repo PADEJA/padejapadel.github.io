@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <meta name="robots" content="noindex" />
 <title>Padeja Admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&display=swap">
 <style>
@@ -25,11 +27,6 @@
   button{cursor:pointer}
   .hidden{display:none !important}
 
-  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:5}
-  .logo{font-weight:900;font-size:20px;letter-spacing:.5px}
-  .logo i{color:var(--brand);font-style:normal}
-  .logo small{display:block;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--tertiary)}
-  header .right{margin-left:auto;display:flex;gap:10px;align-items:center;color:var(--secondary);font-size:13px}
   .wrap{max-width:1280px;margin:0 auto;padding:22px}
 
   .btn{background:var(--brand);color:#000;border:0;border-radius:var(--radius-sm);padding:10px 16px;font-weight:700}
@@ -46,25 +43,31 @@
   .err{color:var(--loss);font-size:14px;font-weight:600;min-height:20px;margin-top:8px}
   .ok{color:var(--win)}
 
-  /* login */
-  .login{max-width:440px;margin:8vh auto}
-  .login h1{font-size:26px;font-weight:900;margin-bottom:4px}
   .field{margin-bottom:12px}
   .field label{display:block;font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--secondary);margin-bottom:6px}
   input,select,textarea{width:100%;background:var(--deep);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
   input::placeholder,textarea::placeholder{color:var(--tertiary)}
   input[type=checkbox]{width:auto}
-  .sso{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0}
-  .or{display:flex;align-items:center;gap:10px;color:var(--tertiary);font-size:12px;margin:14px 0}
-  .or::before,.or::after{content:"";flex:1;height:1px;background:var(--border)}
-  .tabs2{display:flex;gap:6px;margin-bottom:12px}
-  .tabs2 button{flex:1}
-
   /* nav */
   .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
   .nav button{background:var(--card);color:var(--secondary);border:1px solid var(--border);border-radius:999px;padding:8px 16px;font-weight:700}
   .nav button.on{background:var(--brand);color:#000;border-color:var(--brand)}
-  .nav a{background:transparent;color:var(--secondary);border:1px dashed var(--border);border-radius:999px;padding:8px 16px;font-weight:700;text-decoration:none;font-size:14px}
+
+  /* home */
+  h1{font-size:26px;font-weight:900;margin-bottom:4px}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:6px}
+  .tile{display:block;background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;text-decoration:none;color:var(--text)}
+  .tile:hover{border-color:var(--brand)}
+  .tile b{display:block;font-size:16px;font-weight:800;margin-bottom:4px}
+  .tile span{color:var(--secondary);font-size:13px}
+  /* users */
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips .chip{text-transform:none;letter-spacing:0;font-size:12px}
+  .grant{display:flex;align-items:center;gap:10px;justify-content:space-between;background:var(--deep);border:1px solid var(--border);border-radius:var(--radius-sm);padding:8px 12px;margin-bottom:6px;font-size:14px}
+  .addline{display:flex;gap:8px;margin-bottom:14px}
+  .addline select{flex:1;min-width:0}
+  h4{font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--secondary);margin:6px 0}
+  .pager{display:flex;gap:10px;align-items:center;margin-top:12px}
 
   /* summary */
   .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:16px}
@@ -88,7 +91,7 @@
   .chip.info{background:rgba(59,200,245,.15);color:var(--brand)}
   .mini{font-size:12px;color:var(--secondary)}
 
-  dialog{background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:560px;width:calc(100% - 28px)}
+  dialog{margin:auto;max-height:calc(100% - 28px);overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:560px;width:calc(100% - 28px)}
   dialog::backdrop{background:rgba(0,0,0,.6)}
   dialog h3{font-size:18px;font-weight:800;margin-bottom:12px}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -98,57 +101,55 @@
 </head>
 <body>
 
-<header>
-  <div class="logo"><i>PADEJA</i> Admin<small>Tablets &amp; devices</small></div>
-  <div class="right"><span id="who"></span><button class="btn alt sm hidden" id="signout">Sign out</button></div>
-</header>
-
 <div class="wrap">
-
-  <!-- ===================== sign in ===================== -->
-  <div id="loginView" class="login hidden">
-    <div class="card">
-      <h1>Padeja Admin</h1>
-      <p class="sub">Sign in with your Padeja admin account.</p>
-
-      <div class="sso">
-        <button class="btn alt" id="ssoGoogle">Continue with Google</button>
-        <button class="btn alt" id="ssoApple">Continue with Apple</button>
-        <button class="btn alt" id="ssoMicrosoft" style="grid-column:1 / -1">Continue with Microsoft</button>
-      </div>
-      <div class="or">or</div>
-
-      <div class="tabs2">
-        <button class="btn sm" id="tabMagic">Email link</button>
-        <button class="btn alt sm" id="tabPass">Password</button>
-      </div>
-      <div class="field"><label for="email">Email</label><input id="email" type="email" autocomplete="username" placeholder="you@padeja.com"></div>
-      <div class="field hidden" id="passField"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div>
-      <button class="btn" style="width:100%" id="loginGo">Email me a sign-in link</button>
-      <div class="err" id="loginMsg"></div>
-    </div>
-  </div>
-
-  <!-- ===================== not an admin ===================== -->
-  <div id="deniedView" class="login hidden">
-    <div class="card">
-      <h1>No access</h1>
-      <p class="sub" id="deniedText">This account is not a Padeja admin.</p>
-    </div>
-  </div>
-
-  <!-- ===================== console ===================== -->
   <div id="appView" class="hidden">
-    <div class="nav">
-      <button data-view="tablets" class="on">Tablets</button>
+    <div class="nav hidden" id="deviceNav">
+      <button data-view="tablets">Tablets</button>
       <button data-view="updates">App updates</button>
       <button data-view="pins">Staff PIN</button>
       <button data-view="kiosks">Kiosks</button>
-      <a href="clubmanager.html">Club manager &rarr;</a>
-      <a href="hostmanager.html">Host manager &rarr;</a>
-      <a href="clubconsole.html">Club console &rarr;</a>
-      <a href="club-ads.html">Club tablet screens &rarr;</a>
     </div>
+    <div class="err" id="loadMsg"></div>
+
+    <!-- ---------- home ---------- -->
+    <section id="viewHome" class="hidden">
+      <div class="card">
+        <h1 id="homeTitle">Padeja Admin</h1>
+        <p class="sub" id="homeSub" style="margin:0"></p>
+      </div>
+      <div class="tiles" id="homeTiles"></div>
+    </section>
+
+    <!-- ---------- users ---------- -->
+    <section id="viewUsers" class="hidden">
+      <div class="card">
+        <div class="toolbar">
+          <input id="uq" type="search" placeholder="Search name or email...">
+          <select id="uFilter">
+            <option value="access">People with admin access</option>
+            <option value="all">Everyone</option>
+            <option value="super">Super-admins</option>
+            <option value="clubs">Club accounts</option>
+            <option value="never">Never signed in</option>
+          </select>
+          <button class="btn alt sm" id="uReload">Refresh</button>
+          <button class="btn sm" id="uAdd" style="margin-left:auto">Add user</button>
+        </div>
+        <div class="err" id="uMsg"></div>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Person</th><th>Can open</th><th>Last sign-in</th><th></th></tr></thead>
+            <tbody id="uBody"></tbody>
+          </table>
+        </div>
+        <div class="mini" id="uEmpty" style="margin-top:10px"></div>
+        <div class="pager">
+          <button class="btn alt sm" id="uPrev">Previous</button>
+          <button class="btn alt sm" id="uNext">Next</button>
+          <span class="mini" id="uCount"></span>
+        </div>
+      </div>
+    </section>
 
     <!-- ---------- tablets ---------- -->
     <section id="viewTablets">
@@ -271,6 +272,35 @@
   </div>
 </div>
 
+<!-- ===================== manage a user ===================== -->
+<dialog id="uDlg">
+  <h3 id="uTitle">User</h3>
+  <div class="mini" id="uInfo" style="margin-bottom:12px"></div>
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+    <button class="btn sm" id="uResetBtn">Send password reset email</button>
+    <button class="btn alt sm" id="uSuperBtn"></button>
+  </div>
+  <div id="uAccess"></div>
+  <div class="err" id="uDlgMsg"></div>
+  <div class="actions"><button class="btn alt" id="uClose">Close</button></div>
+</dialog>
+
+<!-- ===================== add a user ===================== -->
+<dialog id="aDlg">
+  <h3>Add a user</h3>
+  <p class="sub">A new person is emailed a link to set their password. If the email already has a Padeja account, the access is added to that account and no email is sent.</p>
+  <div class="two">
+    <div class="field"><label for="aEmail">Email</label><input id="aEmail" type="email" autocomplete="off" placeholder="name@club.com"></div>
+    <div class="field"><label for="aName">Name</label><input id="aName" maxlength="80" autocomplete="off" placeholder="First and last name"></div>
+  </div>
+  <div id="aAccess"></div>
+  <div class="err" id="aMsg"></div>
+  <div class="actions">
+    <button class="btn alt" id="aCancel">Cancel</button>
+    <button class="btn" id="aSave">Add user</button>
+  </div>
+</dialog>
+
 <!-- ===================== edit kiosk ===================== -->
 <dialog id="kDlg">
   <h3 id="kTitle">Kiosk</h3>
@@ -317,81 +347,37 @@
   </div>
 </dialog>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
 (function(){
 'use strict';
 
-var SUPABASE_URL = 'https://odrckirnjavfptlfygbo.supabase.co';
-var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo';
+var PJ = window.PadejaConsole;
+var SUPABASE_URL = PJ.url;
+var SUPABASE_KEY = PJ.key;
 var RELEASES_API = 'https://api.github.com/repos/PADEJA/padeja-court-tablet-releases/releases?per_page=30';
 var KIOSK_RELEASES_API = 'https://api.github.com/repos/PADEJA/padeja-kiosk-releases/releases?per_page=30';
 var KIOSK_ONLINE_MS = 7 * 60 * 1000;  // kiosks check in every 2 minutes
-var LS_KEY = 'padeja_admin_refresh';
 var ONLINE_MS = 5 * 60 * 1000;      // tablets check in every minute; 5 quiet minutes = offline
 var DEV_COLS = 'id,serial,android_id,manufacturer,model,android_version,is_device_owner,app_version_code,app_version_name,battery_pct,charging,wifi_rssi,free_storage_mb,update_status,update_error,last_seen_at,first_seen_at,club_id,court_name,nickname,notes,target_version_name,active';
 
-var S = { token:null, refresh:null, uid:null, email:'', devices:[], clubs:[], clubName:{}, courts:[], clubSettings:{}, fleetTarget:null,
+var S = { access:null, view:'', devicesLoaded:false, devices:[], clubs:[], clubName:{}, courts:[], clubSettings:{}, fleetTarget:null,
           releases:[], statusFilter:'all', editing:null, pins:null,
-          kiosk:null, kioskError:'', kioskReleases:[], kioskFilter:'all', kioskEditing:null };
+          kiosk:null, kioskError:'', kioskReleases:[], kioskFilter:'all', kioskEditing:null,
+          users:[], userTotal:0, userPage:0, userEditing:null, targets:null };
 var PIN_ITERATIONS = 150000;   // PBKDF2-HMAC-SHA256; the tablet reads the count that was saved with the PIN
 var $ = function(id){ return document.getElementById(id); };
 function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
-
-// ============================ AUTH (Supabase Auth over fetch) ============================
-function parseJwt(t){ try{ return JSON.parse(atob(t.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))); }catch(e){ return {}; } }
-function setSession(access, refresh){
-  S.token = access; S.refresh = refresh;
-  var p = parseJwt(access); S.uid = p.sub; S.email = p.email || '';
-  try{ localStorage.setItem(LS_KEY, refresh); }catch(e){}
-}
-function clearSession(){ S.token = S.refresh = S.uid = null; try{ localStorage.removeItem(LS_KEY); }catch(e){} }
-function authHeaders(){ return { apikey: SUPABASE_KEY, 'Content-Type':'application/json' }; }
-function backHere(){ return location.origin + location.pathname; }
-
-async function loginPassword(email, password){
-  var res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', { method:'POST', headers:authHeaders(), body:JSON.stringify({ email:email, password:password }) });
-  var d = await res.json();
-  if(!res.ok) throw new Error(d.error_description || d.msg || d.error || 'Sign-in failed');
-  setSession(d.access_token, d.refresh_token);
-}
-async function sendMagicLink(email){
-  // create_user:false = only existing Padeja accounts can get a link.
-  var res = await fetch(SUPABASE_URL + '/auth/v1/otp?redirect_to=' + encodeURIComponent(backHere()), { method:'POST', headers:authHeaders(), body:JSON.stringify({ email:email, create_user:false }) });
-  if(!res.ok){ var d = {}; try{ d = await res.json(); }catch(e){} throw new Error(d.msg || d.error_description || d.error || 'Could not send the link'); }
-}
-function ssoStart(provider){
-  location.href = SUPABASE_URL + '/auth/v1/authorize?provider=' + encodeURIComponent(provider) + '&redirect_to=' + encodeURIComponent(backHere());
-}
-async function refreshSession(){
-  var res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', { method:'POST', headers:authHeaders(), body:JSON.stringify({ refresh_token:S.refresh }) });
-  if(!res.ok) throw new Error('session expired');
-  var d = await res.json(); setSession(d.access_token, d.refresh_token);
-}
-// Magic links and Google/Microsoft sign-in come back to this page with the session in the address fragment.
-function takeHashSession(){
-  var h = location.hash || '';
-  if(h.indexOf('error_description=') >= 0){
-    var e = new URLSearchParams(h.slice(1)).get('error_description');
-    history.replaceState(null, '', location.pathname + location.search);
-    return { error: e || 'Sign-in failed' };
-  }
-  if(h.indexOf('access_token=') >= 0){
-    var p = new URLSearchParams(h.slice(1));
-    var a = p.get('access_token'), r = p.get('refresh_token');
-    history.replaceState(null, '', location.pathname + location.search);
-    if(a && r){ setSession(a, r); return { ok:true }; }
-  }
-  return null;
-}
 
 // ============================ DATA ACCESS ============================
 async function api(method, path, body, retried){
   var res = await fetch(SUPABASE_URL + '/rest/v1/' + path, {
     method: method,
-    headers: { apikey:SUPABASE_KEY, Authorization:'Bearer ' + S.token, 'Content-Type':'application/json' },
+    headers: { apikey:SUPABASE_KEY, Authorization:'Bearer ' + (await PJ.token()), 'Content-Type':'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body)
   });
-  if(res.status === 401 && !retried){ await refreshSession(); return api(method, path, body, true); }
+  if(res.status === 401 && !retried){ await PJ.refresh(); return api(method, path, body, true); }
   if(!res.ok){ var t = await res.text(); throw new Error(res.status + ' ' + t); }
   var ct = res.headers.get('content-type') || '';
   return ct.indexOf('json') >= 0 ? res.json() : null;
@@ -884,62 +870,248 @@ function applyKioskClub(){
   setKioskTarget('club', club, v, v ? 'Move every kiosk at ' + kioskClubName(club) + ' to ' + v + '?' : 'Clear the target for ' + kioskClubName(club) + '?');
 }
 
+// ============================ HOME ============================
+function renderHome(){
+  var a = S.access;
+  $('homeTitle').textContent = a.name && a.name.indexOf('@') < 0 ? 'Welcome, ' + a.name : 'Padeja Admin';
+  var apps = PJ.apps(a).filter(function(x){ return x.id !== 'home'; });
+  $('homeSub').textContent = apps.length
+    ? (a.is_super_admin ? 'You are a super-admin: every console is open to you with this one sign-in.' : 'These are the consoles your account can open.')
+    : 'This account has no consoles yet. Ask a Padeja super-admin to add you.';
+  $('homeTiles').innerHTML = apps.map(function(x){
+    return '<a class="tile" href="' + x.href + '"><b>' + esc(x.label) + '</b><span>' + esc(x.blurb) + '</span></a>';
+  }).join('');
+}
+
+// ============================ USERS ============================
+var PAGE_SIZE = 50;
+var KINDS = [
+  { kind:'organiser',  list:'organiser',  has:'organiser',  title:'Club console (competitions)' },
+  { kind:'booking',    list:'booking',    has:'booking',    title:'Court booking and tablet screens' },
+  { kind:'store',      list:'stores',     has:'stores',     title:'Store' },
+  { kind:'statements', list:'statements', has:'statements', title:'Statements for another account' }
+];
+function userMessage(id, text, good){ $(id).className = good ? 'err ok' : 'err'; $(id).textContent = text || ''; }
+function dbError(e){
+  var m = /"message":"((?:[^"\\]|\\.)*)"/.exec(e.message || '');
+  return m ? m[1] : (e.message || 'Something went wrong');
+}
+async function loadTargets(){ if(!S.targets) S.targets = await rpc('console_admin_targets'); return S.targets; }
+var userRequest = 0;
+async function loadUsers(){
+  userMessage('uMsg', '');
+  var want = ++userRequest;
+  try{
+    var r = await rpc('console_admin_list_users', { p_search:$('uq').value.trim(), p_filter:$('uFilter').value, p_limit:PAGE_SIZE, p_offset:S.userPage * PAGE_SIZE });
+    if(want !== userRequest) return;     // a newer search has already been sent
+    S.users = r.users || []; S.userTotal = r.total || 0; renderUsers();
+  }catch(e){ if(want === userRequest) userMessage('uMsg', 'Could not load users: ' + dbError(e)); }
+}
+function accessChips(u){
+  var h = '';
+  var chip = function(cls, text){ h += '<span class="chip ' + cls + '">' + esc(text) + '</span>'; };
+  if(u.is_super_admin) chip('info', 'Super-admin: everything');
+  u.organiser.forEach(function(c){ chip('good', 'Club console: ' + c.name); });
+  u.booking.forEach(function(c){ chip('good', 'Booking: ' + c.name); });
+  u.stores.forEach(function(c){ chip('warn', 'Store: ' + c.name + (c.owner ? ' (owner)' : '')); });
+  u.statements.forEach(function(c){ chip('', 'Statements: ' + c.name); });
+  if(u.hosting) chip('', 'Hosts ' + u.hosting);
+  if(u.scoring) chip('', 'Scores ' + u.scoring);
+  return h ? '<div class="chips">' + h + '</div>' : '<span class="faint">Player only</span>';
+}
+function personName(u){ return u.name && u.name !== u.email ? u.name : (u.email || 'No email'); }
+function renderUsers(){
+  $('uBody').innerHTML = S.users.map(function(u){
+    return '<tr class="row"><td><b>' + esc(personName(u)) + '</b><div class="mini">' + esc(u.email || '') + (u.account_type === 'club' ? ' &middot; club account' : '') + '</div></td>' +
+      '<td>' + accessChips(u) + '</td>' +
+      '<td>' + (u.last_sign_in_at ? esc(ago(u.last_sign_in_at)) : '<span class="chip">' + (u.invited_at ? 'Invited' : 'Never') + '</span>') + '</td>' +
+      '<td><button class="btn alt sm" data-user="' + esc(u.id) + '">Manage</button></td></tr>';
+  }).join('');
+  $('uEmpty').textContent = S.users.length ? '' : 'Nobody matches. To search all accounts, choose Everyone.';
+  var from = S.users.length ? S.userPage * PAGE_SIZE + 1 : 0, to = S.userPage * PAGE_SIZE + S.users.length;
+  $('uCount').textContent = from + ' to ' + to + ' of ' + S.userTotal;
+  $('uPrev').disabled = S.userPage === 0;
+  $('uNext').disabled = to >= S.userTotal;
+}
+// Options for one kind of access, leaving out what the person already has.
+function targetOptions(kind, taken){
+  var def = KINDS.filter(function(k){ return k.kind === kind; })[0];
+  var list = ((S.targets && S.targets[def.list]) || []).filter(function(t){ return !taken[t.id]; });
+  var opt = function(t){ return '<option value="' + esc(t.id) + '">' + esc(t.name + (t.email ? ' (' + t.email + ')' : '')) + '</option>'; };
+  var h = '<option value="">Choose...</option>';
+  if(kind === 'booking'){
+    h += '<optgroup label="Booking switched on">' + list.filter(function(t){ return t.live; }).map(opt).join('') + '</optgroup>' +
+         '<optgroup label="Other clubs">' + list.filter(function(t){ return !t.live; }).map(opt).join('') + '</optgroup>';
+  } else h += list.map(opt).join('');
+  return h;
+}
+async function openUser(id){
+  var u = S.users.find(function(x){ return x.id === id; }); if(!u) return;
+  S.userEditing = u; userMessage('uDlgMsg', '');
+  try{ await loadTargets(); }catch(e){ return userMessage('uMsg', 'Could not load the club list: ' + dbError(e)); }
+  renderUserDialog(); $('uDlg').showModal();
+}
+function renderUserDialog(){
+  var u = S.userEditing, me = u.id === S.access.user_id;
+  $('uTitle').textContent = personName(u);
+  $('uInfo').innerHTML = esc(u.email || '') + '<br>Created ' + esc(u.created_at ? new Date(u.created_at).toLocaleDateString() : '?') +
+    ' &middot; last sign-in ' + esc(u.last_sign_in_at ? ago(u.last_sign_in_at) : 'never') +
+    (u.is_super_admin ? '<br>Super-admin: opens every console, whatever is listed below.' : '');
+  $('uSuperBtn').textContent = u.is_super_admin ? 'Remove super-admin' : 'Make super-admin';
+  $('uSuperBtn').disabled = me && u.is_super_admin;
+  $('uSuperBtn').title = me ? 'You cannot remove your own super-admin access' : '';
+  $('uResetBtn').disabled = !u.email;
+  $('uAccess').innerHTML = KINDS.map(function(k){
+    var have = u[k.has] || [], taken = {};
+    have.forEach(function(g){ taken[g.id] = true; });
+    return '<h4>' + esc(k.title) + '</h4>' +
+      (have.map(function(g){
+        return '<div class="grant"><span>' + esc(g.name) + '</span>' + (g.owner ? '<span class="chip">Owner</span>'
+          : '<button class="btn alt sm" data-remove="' + k.kind + '" data-target="' + esc(g.id) + '">Remove</button>') + '</div>';
+      }).join('') || '<div class="mini" style="margin-bottom:6px">None</div>') +
+      '<div class="addline"><select data-pick="' + k.kind + '" aria-label="' + esc(k.title) + '">' + targetOptions(k.kind, taken) + '</select>' +
+      '<button class="btn alt sm" data-add="' + k.kind + '">Add</button></div>';
+  }).join('');
+}
+// Re-read the person after a change so the dialog shows what the database now says.
+async function reloadUser(){
+  var u = S.userEditing; if(!u) return;
+  var r = await rpc('console_admin_list_users', { p_search:u.email || '', p_filter:'all', p_limit:200, p_offset:0 });
+  var fresh = (r.users || []).find(function(x){ return x.id === u.id; });
+  if(fresh){ S.userEditing = fresh; renderUserDialog(); }
+  await loadUsers();
+}
+async function setAccess(userId, kind, target, grant){
+  await rpc('console_admin_set_access', { p_user:userId, p_kind:kind, p_target:target, p_grant:grant });
+}
+async function changeAccess(kind, target, grant, question, button){
+  if(question && !confirm(question)) return;
+  userMessage('uDlgMsg', ''); button.disabled = true;
+  try{ await setAccess(S.userEditing.id, kind, target, grant); await reloadUser(); userMessage('uDlgMsg', 'Saved.', true); }
+  catch(e){ userMessage('uDlgMsg', dbError(e)); button.disabled = false; }
+}
+function toggleSuper(){
+  var u = S.userEditing, grant = !u.is_super_admin;
+  changeAccess('super_admin', null, grant, grant
+    ? 'Make ' + personName(u) + ' (' + u.email + ') a super-admin?\n\nThey will be able to open every console, manage every club and change anyone\'s access.'
+    : 'Remove super-admin from ' + personName(u) + '?', $('uSuperBtn'));
+}
+// Invitations and password resets go through the console-users server function.
+async function identity(body){
+  var send = async function(){
+    return fetch(SUPABASE_URL + '/functions/v1/console-users', { method:'POST',
+      headers:{ apikey:SUPABASE_KEY, Authorization:'Bearer ' + (await PJ.token()), 'Content-Type':'application/json' }, body:JSON.stringify(body) });
+  };
+  var res = await send();
+  if(res.status === 401){ await PJ.refresh(); res = await send(); }
+  var d = {}; try{ d = await res.json(); }catch(e){}
+  if(!res.ok) throw new Error(d.error || d.message || 'Request failed (' + res.status + ')');
+  return d;
+}
+async function sendReset(){
+  var u = S.userEditing;
+  if(!confirm('Email a password reset link to ' + u.email + '?')) return;
+  $('uResetBtn').disabled = true; userMessage('uDlgMsg', 'Sending...', true);
+  try{ await identity({ action:'send_reset', user_id:u.id }); userMessage('uDlgMsg', 'Password reset sent to ' + u.email + '.', true); }
+  catch(e){ userMessage('uDlgMsg', 'Could not send: ' + e.message); }
+  $('uResetBtn').disabled = false;
+}
+async function openAdd(){
+  userMessage('uMsg', '');
+  try{ await loadTargets(); }catch(e){ return userMessage('uMsg', 'Could not load the club list: ' + dbError(e)); }
+  $('aEmail').value = ''; $('aName').value = ''; userMessage('aMsg', ''); $('aSave').disabled = false;
+  $('aAccess').innerHTML = KINDS.map(function(k){
+    return '<div class="field"><label>' + esc(k.title) + '</label><select data-new="' + k.kind + '">' + targetOptions(k.kind, {}) + '</select></div>';
+  }).join('') + '<div class="mini">More than one club? Add the first here, then use Manage.</div>';
+  $('aDlg').showModal();
+}
+async function saveAdd(){
+  var email = $('aEmail').value.trim(), name = $('aName').value.trim();
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return userMessage('aMsg', 'Enter a valid email address.');
+  var picks = [];
+  $('aAccess').querySelectorAll('select[data-new]').forEach(function(sel){
+    if(!sel.value) return;
+    var kind = sel.getAttribute('data-new');
+    var title = KINDS.filter(function(k){ return k.kind === kind; })[0].title;
+    picks.push({ kind:kind, target:sel.value, words:title + ': ' + sel.options[sel.selectedIndex].text });
+  });
+  var list = picks.map(function(p){ return p.words; }).join('\n');
+  if(!confirm('Add ' + email + (list ? ' with access to:\n\n' + list : ' with no console access') + '?')) return;
+  $('aSave').disabled = true; userMessage('aMsg', 'Working...', true);
+  var made;
+  try{ made = await identity({ action:'invite', email:email, name:name }); }
+  catch(e){ $('aSave').disabled = false; return userMessage('aMsg', 'Could not add: ' + e.message); }
+  var failed = [];
+  for(var i = 0; i < picks.length; i++){
+    try{ await setAccess(made.user_id, picks[i].kind, picks[i].target, true); }
+    catch(e){ failed.push(picks[i].words + ' (' + dbError(e) + ')'); }
+  }
+  var note = made.existing ? email + ' already had an account, so no invitation was sent.'
+    : made.emailed ? 'Invitation sent to ' + email + '.'
+    : 'Account created, but the invitation email failed. Use Manage, then Send password reset email.';
+  $('aDlg').close();
+  $('uFilter').value = 'all'; $('uq').value = email; S.userPage = 0;
+  await loadUsers();
+  userMessage('uMsg', note + (failed.length ? ' Not added: ' + failed.join('; ') : (picks.length ? ' Access saved.' : '')), !failed.length && (made.existing || made.emailed));
+}
+
 // ============================ SHELL ============================
+var DEVICE_VIEWS = ['tablets', 'updates', 'pins', 'kiosks'];
 async function refresh(){
   await Promise.all([loadAll(), loadKiosks()]); renderClubFilter(); renderDevices(); renderUpdates(); renderPins(); renderKiosks();
 }
-function show(view){
-  ['loginView','deniedView','appView'].forEach(function(v){ $(v).classList.toggle('hidden', v !== view); });
-  $('signout').classList.toggle('hidden', view === 'loginView');
-  $('who').textContent = S.email || '';
+async function loadDevicePages(){
+  if(S.devicesLoaded) return;
+  S.devicesLoaded = true; $('loadMsg').textContent = '';
+  try{
+    await Promise.all([loadReleases(), loadAll(), loadKiosks(), loadKioskReleases()]);
+    renderClubFilter(); renderDevices(); renderUpdates(); renderPins(); renderKiosks();
+  }catch(e){ S.devicesLoaded = false; $('loadMsg').textContent = 'Could not load the devices: ' + e.message; }
 }
 function setView(v){
+  if(v !== 'users' && DEVICE_VIEWS.indexOf(v) < 0) v = 'home';
+  if(!S.access.is_super_admin) v = 'home';
+  S.view = v;
+  var device = DEVICE_VIEWS.indexOf(v) >= 0;
+  $('deviceNav').classList.toggle('hidden', !device);
   document.querySelectorAll('.nav button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-view') === v); });
+  $('viewHome').classList.toggle('hidden', v !== 'home');
+  $('viewUsers').classList.toggle('hidden', v !== 'users');
   $('viewTablets').classList.toggle('hidden', v !== 'tablets');
   $('viewUpdates').classList.toggle('hidden', v !== 'updates');
   $('viewPins').classList.toggle('hidden', v !== 'pins');
   $('viewKiosks').classList.toggle('hidden', v !== 'kiosks');
+  PJ.setActive(device ? 'devices' : v);
+  if(device) loadDevicePages();
+  if(v === 'users') loadUsers();
 }
-async function enter(){
-  var ok = false;
-  try{ ok = (await rpc('is_super_admin')) === true; }catch(e){ ok = false; }
-  if(!ok){ $('deniedText').textContent = (S.email || 'This account') + ' is not a Padeja admin. Ask a super-admin to add you.'; show('deniedView'); return; }
-  show('appView');
-  await Promise.all([loadReleases(), loadAll(), loadKiosks(), loadKioskReleases()]);
-  renderClubFilter(); renderDevices(); renderUpdates(); renderPins(); renderKiosks();
-}
-
-var mode = 'magic';
-function setMode(m){
-  mode = m;
-  $('passField').classList.toggle('hidden', m !== 'pass');
-  $('tabMagic').className = 'btn sm' + (m === 'magic' ? '' : ' alt');
-  $('tabPass').className = 'btn sm' + (m === 'pass' ? '' : ' alt');
-  $('loginGo').textContent = m === 'pass' ? 'Sign in' : 'Email me a sign-in link';
-  $('loginMsg').textContent = '';
-}
-async function loginGo(){
-  var email = $('email').value.trim(); $('loginMsg').className = 'err';
-  if(!email){ $('loginMsg').textContent = 'Enter your email.'; return; }
-  $('loginGo').disabled = true;
-  try{
-    if(mode === 'pass'){ await loginPassword(email, $('password').value); await enter(); }
-    else { await sendMagicLink(email); $('loginMsg').className = 'err ok'; $('loginMsg').textContent = 'Check your email for the sign-in link.'; }
-  }catch(e){ $('loginMsg').textContent = e.message; }
-  $('loginGo').disabled = false;
-}
+function route(){ setView(location.hash.slice(1)); }
 
 function wire(){
-  $('tabMagic').onclick = function(){ setMode('magic'); };
-  $('tabPass').onclick = function(){ setMode('pass'); };
-  $('loginGo').onclick = loginGo;
-  $('password').addEventListener('keydown', function(e){ if(e.key === 'Enter') loginGo(); });
-  $('email').addEventListener('keydown', function(e){ if(e.key === 'Enter') loginGo(); });
-  $('ssoGoogle').onclick = function(){ ssoStart('google'); };
-  $('ssoApple').onclick = function(){ ssoStart('apple'); };
-  $('ssoMicrosoft').onclick = function(){ ssoStart('azure'); };
-  $('signout').onclick = function(){ clearSession(); S.email = ''; show('loginView'); };
-  document.querySelectorAll('.nav button').forEach(function(b){ b.onclick = function(){ setView(b.getAttribute('data-view')); }; });
+  document.querySelectorAll('.nav button').forEach(function(b){ b.onclick = function(){ location.hash = b.getAttribute('data-view'); }; });
+  window.addEventListener('hashchange', route);
+  var typing = null;
+  $('uq').addEventListener('input', function(){ clearTimeout(typing); typing = setTimeout(function(){
+    if($('uq').value.trim() && $('uFilter').value === 'access') $('uFilter').value = 'all';
+    S.userPage = 0; loadUsers(); }, 300); });
+  $('uFilter').addEventListener('change', function(){ S.userPage = 0; loadUsers(); });
+  $('uReload').onclick = function(){ S.targets = null; loadUsers(); };
+  $('uPrev').onclick = function(){ if(S.userPage > 0){ S.userPage--; loadUsers(); } };
+  $('uNext').onclick = function(){ S.userPage++; loadUsers(); };
+  $('uBody').addEventListener('click', function(e){ var b = e.target.closest('[data-user]'); if(b) openUser(b.getAttribute('data-user')); });
+  $('uClose').onclick = function(){ $('uDlg').close(); };
+  $('uResetBtn').onclick = sendReset; $('uSuperBtn').onclick = toggleSuper;
+  $('uAccess').addEventListener('click', function(e){
+    var add = e.target.closest('[data-add]'), rem = e.target.closest('[data-remove]');
+    if(add){
+      var kind = add.getAttribute('data-add'), sel = $('uAccess').querySelector('select[data-pick="' + kind + '"]');
+      if(sel.value) changeAccess(kind, sel.value, true, null, add);
+    } else if(rem){
+      var what = rem.parentNode.querySelector('span').textContent;
+      changeAccess(rem.getAttribute('data-remove'), rem.getAttribute('data-target'), false, 'Remove ' + personName(S.userEditing) + '\'s access to ' + what + '?', rem);
+    }
+  });
+  $('uAdd').onclick = openAdd; $('aSave').onclick = saveAdd; $('aCancel').onclick = function(){ $('aDlg').close(); };
   $('reload').onclick = refresh;
   $('q').addEventListener('input', renderDevices);
   $('fClub').addEventListener('change', renderDevices);
@@ -962,19 +1134,14 @@ function wire(){
   $('kBody').addEventListener('click', function(e){ var b = e.target.closest('[data-kedit]'); if(b) openKiosk(b.getAttribute('data-kedit')); });
   $('kSave').onclick = saveKiosk; $('kDelete').onclick = deleteKiosk; $('kCancel').onclick = function(){ $('kDlg').close(); };
   $('kFleetApply').onclick = applyKioskFleet; $('kClubApply').onclick = applyKioskClub;
-  setInterval(function(){ if(!$('appView').classList.contains('hidden') && !$('editDlg').open && !$('kDlg').open) refresh().catch(function(){}); }, 60000);
+  setInterval(function(){ if(S.devicesLoaded && DEVICE_VIEWS.indexOf(S.view) >= 0 && !$('editDlg').open && !$('kDlg').open) refresh().catch(function(){}); }, 60000);
 }
 
 (async function boot(){
-  wire(); setMode('magic');
-  var h = takeHashSession();
-  if(h && h.error){ show('loginView'); $('loginMsg').textContent = h.error; return; }
-  if(!S.token){
-    var stored = null; try{ stored = localStorage.getItem(LS_KEY); }catch(e){}
-    if(stored){ S.refresh = stored; try{ await refreshSession(); }catch(e){ clearSession(); } }
-  }
-  if(S.token){ try{ await enter(); }catch(e){ show('loginView'); $('loginMsg').textContent = e.message; } }
-  else show('loginView');
+  wire();
+  S.access = await PJ.require('home');
+  $('appView').classList.remove('hidden');
+  renderHome(); route();
 })();
 
 })();

@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Padeja · Statements</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <style>
   :root{
     --navy:#0D1B2A; --navy2:#13263b; --orange:#F09537; --ink:#0D1B2A; --muted:#5b6b7b;
@@ -67,27 +69,12 @@
 </head>
 <body>
 
-<!-- ============ LOGIN ============ -->
-<div id="login" class="loginwrap">
-  <div class="card">
-    <div style="font-weight:800;font-size:20px;margin-bottom:4px">Padeja <span style="color:var(--orange)">Statements</span></div>
-    <div class="muted" style="font-size:13px;margin-bottom:14px">Sign in with your Padeja account to view your statements and settings.</div>
-    <label>Email</label>
-    <input id="email" type="email" autocomplete="username" placeholder="you@club.com">
-    <label>Password</label>
-    <input id="password" type="password" autocomplete="current-password" placeholder="••••••••">
-    <div style="margin-top:14px"><button class="btn" id="loginBtn" style="width:100%">Sign in</button></div>
-    <div class="err" id="loginErr"></div>
-  </div>
-</div>
-
 <!-- ============ APP ============ -->
 <div id="app" class="hide">
   <header>
     <div class="brand">Padeja <span>Statements</span></div>
     <div style="display:flex;align-items:center;gap:12px">
       <span class="who" id="who"></span>
-      <button id="signout">Sign out</button>
     </div>
   </header>
   <div class="wrap">
@@ -223,14 +210,15 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
 "use strict";
 // ============================ CONFIG (same project as the apps) ============================
 var SUPABASE_URL = 'https://odrckirnjavfptlfygbo.supabase.co';
 var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo';
-var LS_KEY = 'padeja_stmt_refresh';
 
-var S = { token:null, refresh:null, uid:null, settings:null, lastStmt:null, lastRec:null, account:null, accounts:[], canEdit:false };
+var S = { uid:null, settings:null, lastStmt:null, lastRec:null, account:null, accounts:[], canEdit:false };
 function acct(){ return S.account || S.uid; }   // the account currently being viewed
 var FUNCS = SUPABASE_URL + '/functions/v1';
 var SRC = {entry_fee:'Entry fee',court_booking:'Court',membership:'Membership',activity:'Activity',store:'Store',wallet_topup:'Wallet',transfer:'Transfer',payment:'Payment',other:'Other'};
@@ -256,47 +244,21 @@ function ymd(d){ return d.toISOString().slice(0,10); }
 
 // REST + RPC helper (bearer = signed-in user, so SECURITY DEFINER sees auth.uid()).
 async function api(method, path, body){
-  function doFetch(){
+  async function doFetch(){
     return fetch(SUPABASE_URL + '/rest/v1/' + path, {
       method:method, cache:'no-store',
       headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json',
-                Authorization:'Bearer ' + (S.token || SUPABASE_KEY) },
+                Authorization:'Bearer ' + (await PadejaConsole.token()) },
       body: body ? JSON.stringify(body) : undefined
     });
   }
   var res = await doFetch();
-  if(res.status === 401 && S.refresh){
-    try{ await refreshSession(S.refresh); res = await doFetch(); }
-    catch(e){ clearSession(); showLogin(); throw new Error('Your session expired — please sign in again.'); }
-  }
+  if(res.status === 401){ await PadejaConsole.refresh(); res = await doFetch(); }
   if(!res.ok){ throw new Error(res.status + ' ' + (await res.text())); }
   var ct = res.headers.get('content-type')||'';
   return ct.indexOf('application/json')>=0 ? res.json() : null;
 }
 function rpc(fn, args){ return api('POST', 'rpc/' + fn, args||{}); }
-
-// ============================ AUTH ============================
-async function login(email, password){
-  var res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
-    method:'POST', headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json' },
-    body: JSON.stringify({ email:email, password:password })
-  });
-  var data = await res.json();
-  if(!res.ok) throw new Error(data.error_description || data.msg || data.error || 'Sign-in failed');
-  setSession(data.access_token, data.refresh_token);
-}
-async function refreshSession(refresh){
-  var res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
-    method:'POST', headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json' },
-    body: JSON.stringify({ refresh_token:refresh })
-  });
-  if(!res.ok) throw new Error('session expired');
-  var data = await res.json();
-  setSession(data.access_token, data.refresh_token);
-}
-function setSession(a,r){ S.token=a; S.refresh=r; S.uid=parseJwt(a).sub; try{localStorage.setItem(LS_KEY,r);}catch(e){} }
-function clearSession(){ S.token=S.refresh=S.uid=null; try{localStorage.removeItem(LS_KEY);}catch(e){} }
-function showLogin(){ $('app').classList.add('hide'); $('login').classList.remove('hide'); }
 
 // ============================ TABS ============================
 function setTab(t){
@@ -492,7 +454,7 @@ async function reconcile(){
   try{
     var res = await fetch(FUNCS + '/club-statement-reconcile', {
       method:'POST',
-      headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json', Authorization:'Bearer '+(S.token||SUPABASE_KEY) },
+      headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json', Authorization:'Bearer '+(await PadejaConsole.token()) },
       body: JSON.stringify({ account_id: acct(), from:from, to:to })
     });
     var data = await res.json();
@@ -549,9 +511,9 @@ function downloadRecCsv(){
 
 // ============================ BOOT ============================
 async function enterApp(){
-  $('login').classList.add('hide'); $('app').classList.remove('hide');
+  $('app').classList.remove('hide');
   buildExemptGrid();
-  S.accounts = await rpc('get_my_statement_accounts', {}) || [];
+  S.accounts = S.access.statement_accounts || [];
   if(!S.accounts.length){
     $('noAccess').classList.remove('hide');
     document.querySelector('.tabs').classList.add('hide');
@@ -572,22 +534,15 @@ $('saveVat').addEventListener('click', saveVat);
 $('saveDel').addEventListener('click', saveDelivery);
 $('genBtn').addEventListener('click', generate);
 $('recBtn').addEventListener('click', reconcile);
-$('signout').addEventListener('click', function(){ clearSession(); location.reload(); });
 $('acctSel').addEventListener('change', async function(){
   S.account = this.value;
   try{ await loadSettings(); await generate(); }catch(e){ toast('Could not load that club', true); }
 });
-$('loginBtn').addEventListener('click', async function(){
-  $('loginErr').textContent='';
-  try{ await login($('email').value.trim(), $('password').value); await enterApp(); }
-  catch(e){ $('loginErr').textContent = String(e.message||e); }
-});
-$('password').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
-
+// Sign-in is shared with the other consoles.
 (async function(){
-  var r=null; try{ r=localStorage.getItem(LS_KEY); }catch(e){}
-  if(r){ try{ await refreshSession(r); await enterApp(); return; }catch(e){ clearSession(); } }
-  showLogin();
+  S.access = await PadejaConsole.require('statements');
+  S.uid = S.access.user_id;
+  try{ await enterApp(); }catch(e){ toast('Could not load your statements', true); }
 })();
 </script>
 </body>

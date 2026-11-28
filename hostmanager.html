@@ -4,7 +4,10 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Padeja — Host Manager</title>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <style>
   :root{
     --bg:#0A1624; --card:#122034; --card2:#0D1B2E; --line:#1E3050;
@@ -104,32 +107,10 @@
 </head>
 <body>
 
-<!-- LOGIN -->
-<div id="view-login">
-  <div class="login-center">
-    <div class="login-card">
-      <div class="brand" style="text-align:center">Pade<span>ja</span> <span class="sub" style="display:block;margin:4px 0 0">Host Manager</span></div>
-      <h1>Sign in</h1>
-      <p class="lead">Use your normal Padeja email and password to manage your competitions.</p>
-      <form id="loginForm" autocomplete="on">
-        <label for="email">Email</label>
-        <input id="email" type="email" autocomplete="username" placeholder="you@email.com" required />
-        <label for="password">Password</label>
-        <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" required />
-        <div class="err" id="loginErr"></div>
-        <button class="btn btn-primary" type="submit" id="loginBtn" style="width:100%">Sign in</button>
-      </form>
-      <div class="link-row"><a id="forgotLink">Forgot your password?</a></div>
-      <div class="err" id="forgotMsg" style="text-align:center;color:var(--muted)"></div>
-    </div>
-  </div>
-</div>
-
 <!-- APP -->
 <div id="view-app" class="hidden">
   <div class="topbar">
     <div class="brand">Pade<span>ja</span><span class="sub">Host Manager</span></div>
-    <div class="whoami"><span id="whoamiText"></span><button class="btn btn-ghost btn-sm" id="signOutBtn">Sign out</button></div>
   </div>
 
   <div id="view-list" class="wrap">
@@ -239,7 +220,7 @@
 (function () {
   const SUPABASE_URL = "https://odrckirnjavfptlfygbo.supabase.co";
   const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
-  const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+  const sb = PadejaConsole.sb;
 
   const $ = (id) => document.getElementById(id);
   const show = (id) => $(id).classList.remove("hidden");
@@ -382,32 +363,16 @@
   }
 
   // ---------- auth ----------
+  // Sign-in is shared with the other consoles.
   async function boot(){
-    const { data } = await sb.auth.getSession();
-    if(data && data.session){ await onSignedIn(); } else { show("view-login"); hide("view-app"); }
+    await PadejaConsole.require("hostmanager"); await onSignedIn();
   }
-  $("loginForm").addEventListener("submit", async (e)=>{
-    e.preventDefault(); $("loginErr").textContent="";
-    $("loginBtn").disabled=true; $("loginBtn").textContent="Signing in…";
-    const { error } = await sb.auth.signInWithPassword({ email:$("email").value.trim(), password:$("password").value });
-    $("loginBtn").disabled=false; $("loginBtn").textContent="Sign in";
-    if(error){ $("loginErr").textContent=error.message||"Couldn't sign in. Check your email and password."; return; }
-    await onSignedIn();
-  });
-  $("forgotLink").addEventListener("click", async ()=>{
-    const email=$("email").value.trim();
-    if(!email){ $("forgotMsg").textContent="Enter your email above first, then tap Forgot password."; return; }
-    const { error } = await sb.auth.resetPasswordForEmail(email);
-    $("forgotMsg").textContent = error ? "Couldn't send the reset email — try again." : "If that email has an account, a password-reset link is on its way.";
-  });
-  $("signOutBtn").addEventListener("click", async ()=>{ await sb.auth.signOut(); location.reload(); });
 
   async function onSignedIn(){
     const { data:u } = await sb.auth.getUser();
     MY_UID = u && u.user ? u.user.id : null;
-    $("whoamiText").textContent = u && u.user ? ("Signed in as "+u.user.email) : "";
     if(MY_UID){ const { data:p } = await sb.from("profiles").select("display_name, stripe_account_id, stripe_account_status").eq("id",MY_UID); if(p && p[0]){ if(p[0].display_name) HOST_NAME=p[0].display_name; HOST_STRIPE_ID=p[0].stripe_account_id||null; HOST_STRIPE_STATUS=p[0].stripe_account_status||null; } }
-    hide("view-login"); show("view-app"); showList(); await loadCompetitions();
+    show("view-app"); showList(); await loadCompetitions();
   }
 
   // ---------- list ----------

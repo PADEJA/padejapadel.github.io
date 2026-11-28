@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Padeja Store — Admin</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@600;700;800;900&display=swap" rel="stylesheet">
 <style>
@@ -67,30 +69,17 @@
       <div class="err" id="gateErr"></div>
       <button class="btn" id="gateBtn" style="width:100%;margin-top:14px">Continue</button>
       <div class="muted sm" style="margin-top:14px;text-align:center">
-        Club store admin? <a href="#" id="toClub">Sign in with your Padeja account</a>
+        Have a Padeja account for your store? <a href="#" id="toClub">Sign in with it</a>
       </div>
     </div>
 
-    <!-- Club admin — Padeja account sign-in -->
-    <div id="clubForm" class="hide">
-      <p class="muted sm">Sign in with the Padeja account that manages your store.</p>
-      <label>Email</label>
-      <input id="clubEmail" type="email" autocomplete="username" placeholder="you@club.co.uk">
-      <label>Password</label>
-      <input id="clubPw" type="password" autocomplete="current-password" placeholder="Your Padeja password">
-      <div class="err" id="clubErr"></div>
-      <button class="btn" id="clubBtn" style="width:100%;margin-top:14px">Sign in</button>
-      <div class="muted sm" style="margin-top:14px;text-align:center">
-        <a href="#" id="toCode">Use a store passcode instead</a>
-      </div>
-    </div>
   </div>
 
   <!-- App -->
   <div id="app" class="hide">
     <div class="row" style="justify-content:space-between">
       <h1 id="storeTitle">Padeja Store <span class="muted sm">admin</span></h1>
-      <button class="btn sec sm" id="logout">Lock</button>
+      <div class="row"><select id="storeSel" class="hide" aria-label="Store" style="width:auto"></select><button class="btn sec sm" id="logout">Lock</button></div>
     </div>
     <div class="tabs">
       <div class="tab on" data-tab="products" id="tabProducts">Products</div>
@@ -193,15 +182,19 @@
   </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
 (function(){
   "use strict";
   var SUPA="https://odrckirnjavfptlfygbo.supabase.co";
   var ANON="eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
   var CODE="";                 // Padeja passcode mode
-  var ACCESS_TOKEN="";         // club-admin account mode (Supabase access token)
+  var ACCESS_TOKEN="";         // account mode (Supabase access token, renewed before each call)
+  var ACCOUNT=null;            // account mode: what the shared sign-in may open
   var STORE=null;              // { store_id, name, is_padeja, is_club_store, collection_point, delivery_pence }
   function BEARER(){ return ACCESS_TOKEN || ANON; }
+  async function renewToken(){ if(ACCOUNT) ACCESS_TOKEN=await PadejaConsole.token(); }
   function collectionPoint(){ return (STORE && STORE.collection_point) || "Brentwood Padel Club"; }
   var $=function(id){return document.getElementById(id)};
   function esc(s){return String(s==null?"":s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c]})}
@@ -209,6 +202,7 @@
   function poundsToPence(v){var n=parseFloat(String(v).replace(/[^0-9.]/g,""));return isNaN(n)?0:Math.round(n*100)}
 
   async function rpc(fn, params){
+    await renewToken();
     var r=await fetch(SUPA+"/rest/v1/rpc/"+fn,{method:"POST",
       headers:{apikey:ANON,Authorization:"Bearer "+BEARER(),"Content-Type":"application/json"},
       body:JSON.stringify(params||{})});
@@ -218,6 +212,7 @@
 
   function fileToBase64(file){return new Promise(function(res,rej){var fr=new FileReader();fr.onload=function(){res(String(fr.result).split(",")[1])};fr.onerror=rej;fr.readAsDataURL(file);});}
   async function apiUpload(body){
+    await renewToken();
     body=Object.assign({access_token:ACCESS_TOKEN},body||{});
     var r=await fetch(SUPA+"/functions/v1/store-admin-upload",{method:"POST",
       headers:{apikey:ANON,Authorization:"Bearer "+BEARER(),"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -226,6 +221,7 @@
   }
 
   async function apiSetStatus(body){
+    await renewToken();
     body=Object.assign({access_token:ACCESS_TOKEN},body||{});
     var r=await fetch(SUPA+"/functions/v1/store-admin-set-status",{method:"POST",
       headers:{apikey:ANON,Authorization:"Bearer "+BEARER(),"Content-Type":"application/json"},body:JSON.stringify(body)});
@@ -234,8 +230,8 @@
   }
 
   // ---------- Gate ----------
-  // Two ways in: the Padeja store passcode, or (for a club store) signing in with
-  // the Padeja account that manages it. The server decides which store you get.
+  // Two ways in: the Padeja store passcode, or the shared Padeja Admin sign-in for
+  // an account that manages a store. The server checks both.
   async function tryCode(c){
     try{ var ok=await rpc("store_admin_check_code",{p_code:c}); return ok===true; }catch(e){ return false; }
   }
@@ -243,10 +239,6 @@
     try{ STORE=await rpc("store_admin_me",{p_code:CODE}); }catch(e){ STORE=null; }
     return STORE;
   }
-
-  // Toggle between the two sign-in forms.
-  $("toClub").onclick=function(e){ e.preventDefault(); $("codeForm").classList.add("hide"); $("clubForm").classList.remove("hide"); $("clubEmail").focus(); };
-  $("toCode").onclick=function(e){ e.preventDefault(); $("clubForm").classList.add("hide"); $("codeForm").classList.remove("hide"); $("code").focus(); };
 
   // --- Padeja passcode ---
   $("gateBtn").onclick=async function(){
@@ -256,56 +248,37 @@
     if(await tryCode(c)){
       CODE=c; ACCESS_TOKEN="";
       try{localStorage.setItem("padeja_store_code",c)}catch(e){}
-      try{localStorage.removeItem("padeja_store_refresh")}catch(e){}
       await loadStoreContext(); openApp();
     } else { $("gateErr").textContent="Wrong passcode."; }
     $("gateBtn").disabled=false;
   };
   $("code").addEventListener("keydown",function(e){if(e.key==="Enter")$("gateBtn").click()});
 
-  // --- Club admin: Padeja account sign-in ---
-  async function authPassword(email,pw){
-    var r=await fetch(SUPA+"/auth/v1/token?grant_type=password",{method:"POST",
-      headers:{apikey:ANON,Authorization:"Bearer "+ANON,"Content-Type":"application/json"},
-      body:JSON.stringify({email:email,password:pw})});
-    if(!r.ok){
-      // Surface the real reason instead of always saying "wrong password".
-      var msg="Wrong email or password.";
-      try{ var j=await r.json(); msg=j.error_description||j.msg||j.error_code||j.error||j.message||msg; }catch(e){}
-      throw new Error(msg+" ("+r.status+")");
-    }
-    return r.json();
+  // --- Padeja account (one sign-in for every console) ---
+  var PICK_KEY="padeja_store_pick";
+  $("toClub").onclick=function(e){ e.preventDefault(); openAccount(); };
+  async function openAccount(){
+    var access=await PadejaConsole.require("store");
+    ACCOUNT=access;
+    var stores=access.stores, pick="";
+    try{ pick=localStorage.getItem(PICK_KEY)||""; }catch(e){}
+    if(!stores.some(function(s){return s.id===pick})) pick=stores[0].id;
+    CODE="store:"+pick;
+    try{localStorage.removeItem("padeja_store_code")}catch(e){}
+    var sel=$("storeSel");
+    sel.innerHTML=stores.map(function(s){return '<option value="'+esc(s.id)+'">'+esc(s.name)+'</option>'}).join("");
+    sel.value=pick; sel.classList.toggle("hide",stores.length<2);
+    // Reload on a change so nothing from the previous store is left on screen.
+    sel.onchange=function(){ try{localStorage.setItem(PICK_KEY,sel.value)}catch(e){} location.reload(); };
+    $("logout").classList.add("hide");     // the top bar signs out
+    if(!(await loadStoreContext())){ $("gateErr").textContent="Could not open that store."; return; }
+    openApp();
   }
-  async function authRefresh(refresh){
-    var r=await fetch(SUPA+"/auth/v1/token?grant_type=refresh_token",{method:"POST",
-      headers:{apikey:ANON,Authorization:"Bearer "+ANON,"Content-Type":"application/json"},
-      body:JSON.stringify({refresh_token:refresh})});
-    if(!r.ok){ throw new Error("expired"); }
-    return r.json();
-  }
-  $("clubBtn").onclick=async function(){
-    var email=$("clubEmail").value.trim(), pw=$("clubPw").value; $("clubErr").textContent="";
-    if(!email||!pw){ $("clubErr").textContent="Enter your email and password."; return; }
-    $("clubBtn").disabled=true;
-    try{
-      var tok=await authPassword(email,pw);
-      ACCESS_TOKEN=tok.access_token; CODE="";
-      var me=await loadStoreContext();
-      if(!me||!me.store_id){ ACCESS_TOKEN=""; STORE=null; throw new Error("This account doesn’t manage a store."); }
-      try{localStorage.setItem("padeja_store_refresh",tok.refresh_token)}catch(e){}
-      try{localStorage.removeItem("padeja_store_code")}catch(e){}
-      openApp();
-    }catch(e){ $("clubErr").textContent=e.message||"Could not sign in."; }
-    $("clubBtn").disabled=false;
-  };
-  $("clubPw").addEventListener("keydown",function(e){if(e.key==="Enter")$("clubBtn").click()});
 
   $("logout").onclick=function(){
     CODE=""; ACCESS_TOKEN=""; STORE=null;
     try{localStorage.removeItem("padeja_store_code")}catch(e){}
-    try{localStorage.removeItem("padeja_store_refresh")}catch(e){}
     $("app").classList.add("hide"); $("gate").classList.remove("hide");
-    $("clubForm").classList.add("hide"); $("codeForm").classList.remove("hide");
   };
 
   function applyStore(){
@@ -314,7 +287,8 @@
     $("storeTitle").innerHTML=esc(name)+' <span class="muted sm">admin</span>';
     document.title=name+" — Admin";
     // The promo Codes + preferred-Club discount tabs are Padeja-only features.
-    var padeja = !STORE || STORE.is_padeja;
+    // With an account they are for super-admins; the passcode always has them.
+    var padeja = (!STORE || STORE.is_padeja) && (!ACCOUNT || ACCOUNT.is_super_admin);
     $("tabCodes").style.display = padeja ? "" : "none";
     $("tabClubs").style.display = padeja ? "" : "none";
   }
@@ -700,20 +674,14 @@
     }});
   }
 
-  // ---------- boot: restore the last session on this device ----------
-  (function(){
-    // Club admin first (refresh token), then Padeja passcode.
-    var refresh=""; try{refresh=localStorage.getItem("padeja_store_refresh")||""}catch(e){}
-    if(refresh){
-      authRefresh(refresh).then(function(tok){
-        ACCESS_TOKEN=tok.access_token; CODE="";
-        try{localStorage.setItem("padeja_store_refresh",tok.refresh_token)}catch(e){}
-        return loadStoreContext();
-      }).then(function(me){
-        if(me&&me.store_id){ openApp(); } else { bootPasscode(); }
-      }).catch(function(){ ACCESS_TOKEN=""; try{localStorage.removeItem("padeja_store_refresh")}catch(e){} bootPasscode(); });
-      return;
-    }
+  // ---------- boot: the shared sign-in if it manages a store, else a saved passcode ----------
+  (async function(){
+    try{
+      if(await PadejaConsole.session()){
+        var r=await PadejaConsole.sb.rpc("console_my_access");
+        if(!r.error && r.data.stores.length){ await openAccount(); return; }
+      }
+    }catch(e){}
     bootPasscode();
   })();
   function bootPasscode(){

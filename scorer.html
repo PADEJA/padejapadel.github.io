@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Padeja Scorer</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <style>
   :root{--bg:#0A1624;--card:#162035;--line:#22344d;--brand:#3BC8F5;--green:#35D6A4;--gold:#F5B83D;--sec:#8AA4C0;--white:#fff;--loss:#F56040}
   *{box-sizing:border-box}
@@ -53,11 +55,12 @@
 <div class="wrap" id="wrap"><div class="muted center" style="margin-top:40px">Loading…</div></div>
 <div class="toast" id="toast"></div>
 
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
 const SUPABASE_URL = "https://odrckirnjavfptlfygbo.supabase.co";
 const SUPABASE_ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
-const sb = supabase.createClient(SUPABASE_URL, SUPABASE_ANON);
+const sb = PadejaConsole.sb;
 
 const $ = id => document.getElementById(id);
 const wrap = $("wrap");
@@ -96,42 +99,12 @@ let LEAGUE_KO = [];      // knockout fixtures (get_knockout)
 const esc = s => (s==null?"":String(s)).replace(/[&<>"]/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 function toast(msg, isErr){ const t=$("toast"); t.textContent=msg; t.className="toast show"+(isErr?" err":""); setTimeout(()=>t.className="toast",2200); }
 
-// ---------- boot ----------
-(async function boot(){
-  const { data:{ session } } = await sb.auth.getSession();
-  if(session) showList(); else showLogin();
-})();
-
-// ---------- login ----------
-function showLogin(){
-  wrap.innerHTML = `
-    <div style="text-align:center;margin:26px 0 18px">
-      <h1>Padeja Scorer</h1>
-      <div class="muted">Sign in with your Padeja account to enter scores for the events you've been assigned.</div>
-    </div>
-    <div class="card">
-      <input class="f" id="email" type="email" placeholder="Email" autocomplete="username">
-      <input class="f" id="pw" type="password" placeholder="Password" autocomplete="current-password">
-      <div class="err" id="loginErr" style="display:none"></div>
-      <button class="btn" id="loginBtn">Log in</button>
-    </div>`;
-  $("loginBtn").onclick = doLogin;
-  $("pw").addEventListener("keydown", e=>{ if(e.key==="Enter") doLogin(); });
-}
-async function doLogin(){
-  const email=$("email").value.trim(), password=$("pw").value;
-  if(!email||!password){ return; }
-  $("loginBtn").textContent="Signing in…"; $("loginBtn").disabled=true;
-  const { error } = await sb.auth.signInWithPassword({ email, password });
-  if(error){ const e=$("loginErr"); e.style.display="block"; e.textContent=error.message; $("loginBtn").textContent="Log in"; $("loginBtn").disabled=false; return; }
-  showList();
-}
-async function logout(){ await sb.auth.signOut(); showLogin(); }
+// ---------- boot (sign-in is shared with the other consoles) ----------
+(async function boot(){ await PadejaConsole.require("scorer"); showList(); })();
 
 // ---------- competition list ----------
 async function showList(){
-  wrap.innerHTML = `<div class="top"><h1 style="flex:1">Your events</h1><button class="btn sec small" id="out">Log out</button></div><div id="list"><div class="muted">Loading…</div></div>`;
-  $("out").onclick = logout;
+  wrap.innerHTML = `<div class="top"><h1 style="flex:1">Your events</h1></div><div id="list"><div class="muted">Loading…</div></div>`;
   const { data, error } = await sb.rpc("get_my_scoring_competitions");
   const list = $("list");
   if(error){ list.innerHTML = `<div class="err">${esc(error.message)}</div>`; return; }

@@ -4,6 +4,8 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Padeja — Club Manager</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
 <meta name="description" content="Padeja Club Manager — set up your courts, schedules, pricing and block bookings." />
 <style>
   :root{
@@ -128,26 +130,12 @@
 </head>
 <body>
 
-<!-- ============ LOGIN ============ -->
-<div id="loginView">
-  <div class="login">
-    <div class="logo" style="margin-bottom:18px">Pade<i>ja</i><small>Club Manager</small></div>
-    <h1>Sign in</h1>
-    <p>Use your Padeja account. You'll see the clubs you're set up to manage.</p>
-    <div class="field"><label>Email</label><input id="email" type="email" autocomplete="username" placeholder="you@club.com"></div>
-    <div class="field"><label>Password</label><input id="password" type="password" autocomplete="current-password" placeholder="••••••••"></div>
-    <button class="btn" id="loginBtn">Sign in</button>
-    <div class="err" id="loginErr"></div>
-  </div>
-</div>
-
 <!-- ============ APP ============ -->
 <div id="appView" class="hidden">
   <header>
     <div class="logo">Pade<i>ja</i><small>Club Manager</small></div>
     <div class="right">
       <span class="clubsel"><select id="clubSelect"></select></span>
-      <button class="ghost" id="logoutBtn">Sign out</button>
     </div>
   </header>
 
@@ -429,16 +417,17 @@
 
 <div class="toast" id="toast"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
 <script>
 (function(){
   "use strict";
   // ============================ CONFIG ============================
   var SUPABASE_URL = 'https://odrckirnjavfptlfygbo.supabase.co';
   var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo';
-  var LS_KEY = 'padeja_cm_refresh';
 
   // ============================ STATE ============================
-  var S = { token:null, refresh:null, uid:null, clubs:[], clubId:null, settings:null,
+  var S = { access:null, uid:null, clubs:[], clubId:null, settings:null,
             courts:[], schedules:[], tab:'settings' };
 
   // ============================ HELPERS ============================
@@ -469,11 +458,11 @@
     clearTimeout(toastT); toastT = setTimeout(function(){ t.className = 'toast'; }, 2600);
   }
 
-  // REST helper. authed = include the user bearer token (RLS as the user).
+  // REST helper, as the signed-in user (RLS applies).
   async function api(method, path, body, prefer){
-    function doFetch(){
+    async function doFetch(){
       var headers = { apikey: SUPABASE_KEY, 'Content-Type':'application/json',
-                      Authorization: 'Bearer ' + (S.token || SUPABASE_KEY) };
+                      Authorization: 'Bearer ' + ((await PadejaConsole.token()) || SUPABASE_KEY) };
       if(prefer) headers['Prefer'] = prefer;
       return fetch(SUPABASE_URL + '/rest/v1/' + path, {
         method: method, headers: headers, cache:'no-store',
@@ -481,11 +470,7 @@
       });
     }
     var res = await doFetch();
-    // Access token expired → refresh once with the stored refresh token and retry.
-    if(res.status === 401 && S.refresh){
-      try { await refreshSession(S.refresh); res = await doFetch(); }
-      catch(e){ clearSession(); throw new Error('Your session expired — please sign in again.'); }
-    }
+    if(res.status === 401){ await PadejaConsole.refresh(); res = await doFetch(); }
     if(!res.ok){
       var txt = await res.text();
       throw new Error((res.status) + ' ' + txt);
@@ -494,44 +479,10 @@
     return ct.indexOf('application/json') >= 0 ? res.json() : null;
   }
 
-  // ============================ AUTH ============================
-  function parseJwt(t){ try{ return JSON.parse(atob(t.split('.')[1])); }catch(e){ return {}; } }
-
-  async function login(email, password){
-    var res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=password', {
-      method:'POST', headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json' },
-      body: JSON.stringify({ email: email, password: password })
-    });
-    var data = await res.json();
-    if(!res.ok) throw new Error(data.error_description || data.msg || data.error || 'Sign-in failed');
-    setSession(data.access_token, data.refresh_token);
-  }
-
-  async function refreshSession(refresh){
-    var res = await fetch(SUPABASE_URL + '/auth/v1/token?grant_type=refresh_token', {
-      method:'POST', headers:{ apikey:SUPABASE_KEY, 'Content-Type':'application/json' },
-      body: JSON.stringify({ refresh_token: refresh })
-    });
-    if(!res.ok) throw new Error('session expired');
-    var data = await res.json();
-    setSession(data.access_token, data.refresh_token);
-  }
-
-  function setSession(access, refresh){
-    S.token = access; S.refresh = refresh;
-    S.uid = parseJwt(access).sub;
-    try{ localStorage.setItem(LS_KEY, refresh); }catch(e){}
-  }
-  function clearSession(){
-    S.token = S.refresh = S.uid = null;
-    try{ localStorage.removeItem(LS_KEY); }catch(e){}
-  }
-
   // ============================ DATA LOADING ============================
   async function loadClubs(){
-    // clubs the signed-in user is a booking admin for (RLS lets them see their own rows)
-    var rows = await api('GET', 'court_booking_admins?select=club_id,clubs(id,name)&profile_id=eq.' + S.uid);
-    S.clubs = (rows||[]).map(function(r){ return { id: r.club_id, name: (r.clubs && r.clubs.name) || r.club_id }; });
+    // the clubs this sign-in manages (a super-admin gets every club with booking switched on)
+    S.clubs = (S.access && S.access.booking_clubs || []).map(function(c){ return { id:c.id, name:c.name }; });
   }
   async function loadClub(){
     var cid = S.clubId;
@@ -1118,7 +1069,7 @@
     var path = (S.clubId||'club') + '/' + Date.now() + '-' + Math.random().toString(36).slice(2,8) + '.' + ext;
     var res = await fetch(SUPABASE_URL + '/storage/v1/object/activity-assets/' + path, {
       method:'POST',
-      headers:{ apikey:SUPABASE_KEY, Authorization:'Bearer '+(S.token||SUPABASE_KEY),
+      headers:{ apikey:SUPABASE_KEY, Authorization:'Bearer '+((await PadejaConsole.token())||SUPABASE_KEY),
                 'Content-Type': (file.type||'image/png'), 'x-upsert':'true' },
       body: file });
     if(!res.ok){ var t=''; try{ t=await res.text(); }catch(e){} throw new Error('Image upload failed: '+(t||res.status)); }
@@ -1426,7 +1377,6 @@
   }
 
   async function enterApp(){
-    $('loginView').classList.add('hidden');
     $('appView').classList.remove('hidden');
     await loadClubs();
     if(!S.clubs.length){
@@ -1440,17 +1390,6 @@
   }
 
   // ============================ WIRING ============================
-  $('loginBtn').onclick = async function(){
-    $('loginErr').textContent = '';
-    var email = $('email').value.trim(), pw = $('password').value;
-    if(!email || !pw){ $('loginErr').textContent = 'Enter your email and password.'; return; }
-    $('loginBtn').textContent = 'Signing in…'; $('loginBtn').disabled = true;
-    try{ await login(email, pw); await enterApp(); }
-    catch(e){ $('loginErr').textContent = e.message; }
-    finally{ $('loginBtn').textContent = 'Sign in'; $('loginBtn').disabled = false; }
-  };
-  $('password').addEventListener('keydown', function(e){ if(e.key==='Enter') $('loginBtn').click(); });
-  $('logoutBtn').onclick = function(){ clearSession(); location.reload(); };
   $('clubSelect').onchange = async function(){ S.clubId = this.value; await loadClub(); showTab(S.tab); };
   document.querySelectorAll('.tab').forEach(function(t){ t.onclick = function(){ showTab(t.getAttribute('data-tab')); }; });
   $('c_add').onclick = addCourt;
@@ -1540,19 +1479,17 @@
       if(method==='POST' && path.indexOf('rpc/get_club_report')===0) return window.__demo.report;
       return []; // swallow writes in demo
     };
-    $('loginView').classList.add('hidden'); $('appView').classList.remove('hidden');
+    $('appView').classList.remove('hidden');
     fillClubSelect(); showTab('settings');
   }
 
   // ============================ BOOT ============================
   (async function boot(){
     if(location.hash === '#demo'){ demoSeed(); return; }
-    var refresh = null; try{ refresh = localStorage.getItem(LS_KEY); }catch(e){}
-    if(refresh){
-      try{ await refreshSession(refresh); await enterApp(); return; }
-      catch(e){ clearSession(); }
-    }
-    $('loginView').classList.remove('hidden');
+    // Sign-in is shared with the other consoles.
+    S.access = await PadejaConsole.require('clubmanager');
+    S.uid = S.access.user_id;
+    try{ await enterApp(); }catch(e){ toast('Could not load your club: ' + e.message, true); }
   })();
 })();
 </script>
