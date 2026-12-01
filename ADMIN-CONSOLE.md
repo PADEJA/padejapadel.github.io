@@ -111,20 +111,6 @@ git revert <the "Admin console: one sign-in" commit>
 git push
 ```
 
-## Updating and checking kiosks
-
-Under **Devices → Kiosks** a super-admin sees every clubhouse kiosk: whether it is online, its club, serial
-number and tag, what is on its screen, its network and its app version. **Manage** shows the full details.
-
-Kiosks only install a version chosen here. **Push now** installs at the kiosk's next call (it waits for a match to
-finish unless you tick the box); **Set for later** installs after start-up or overnight. Publishing a release on its
-own installs nothing. A kiosk that is offline gets the update when it is back.
-
-## What changed on 1 December 2026
-
-- Kiosks can be pushed an update from this page, the same way as court tablets.
-- Kiosks show online status, serial number and device details. The full details need kiosk app 1.0.7 or later.
-
 ## What changed on 28 November 2026
 
 - One sign-in and one menu across all the admin pages.
@@ -132,4 +118,4 @@ own installs nothing. A kiosk that is offline gets the update when it is back.
 - Padeja icon on the browser tab.
 - Super-admins reach court booking and every store with the same sign-in.
 - Court tablets have new **Push now** and **Set for later** buttons under Devices → App updates.
-  (Its database change was switched on later that day.)
+  **Push now** stays greyed out until its database change is switched on.
