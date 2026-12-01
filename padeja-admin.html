@@ -90,13 +90,21 @@
   .chip.bad{background:rgba(226,75,74,.18);color:var(--loss)}
   .chip.info{background:rgba(59,200,245,.15);color:var(--brand)}
   .mini{font-size:12px;color:var(--secondary)}
+  .mini.warn{color:var(--draw)} .mini.bad{color:var(--loss)}
+
+  /* tablet details */
+  .facts{background:var(--deep);border:1px solid var(--border);border-radius:var(--radius);padding:4px 14px 12px;margin-bottom:14px}
+  .facts h4{margin:10px 0 6px}
+  .facts dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}
+  .facts dt{font-size:11px;color:var(--tertiary)}
+  .facts dd{font-size:14px;overflow-wrap:anywhere}
 
   dialog{margin:auto;max-height:calc(100% - 28px);overflow:auto;background:var(--card);color:var(--text);border:1px solid var(--border);border-radius:16px;padding:22px;max-width:560px;width:calc(100% - 28px)}
   dialog::backdrop{background:rgba(0,0,0,.6)}
   dialog h3{font-size:18px;font-weight:800;margin-bottom:12px}
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
-  @media (max-width:640px){ .two{grid-template-columns:1fr} .wrap{padding:14px} }
+  @media (max-width:640px){ .two,.facts dl{grid-template-columns:1fr} .wrap{padding:14px} }
 </style>
 </head>
 <body>
@@ -156,13 +164,15 @@
       <div class="stats" id="stats"></div>
       <div class="card">
         <div class="toolbar">
-          <input id="q" type="search" placeholder="Search nickname, serial, model, club, court...">
+          <input id="q" type="search" placeholder="Search name, serial, code, model, club, court...">
           <select id="fClub"><option value="">All clubs</option></select>
           <button class="btn alt sm" id="reload">Refresh</button>
+          <button class="btn alt sm" id="devCsv">Download list (CSV)</button>
+          <span class="mini" id="devUpdated" style="margin-left:auto;align-self:center"></span>
         </div>
         <div class="scroll">
           <table>
-            <thead><tr><th>Status</th><th>Tablet</th><th>Club &middot; Court</th><th>Version</th><th>Target</th><th>Battery</th><th>Wi-Fi</th><th>Last seen</th><th></th></tr></thead>
+            <thead><tr><th>Online</th><th>Tablet</th><th>Club &middot; Court</th><th>App</th><th>Health</th><th></th></tr></thead>
             <tbody id="devBody"></tbody>
           </table>
         </div>
@@ -326,7 +336,9 @@
 <!-- ===================== edit tablet ===================== -->
 <dialog id="editDlg">
   <h3 id="editTitle">Tablet</h3>
-  <div class="mini" id="editInfo" style="margin-bottom:12px"></div>
+  <div class="facts" id="editInfo"></div>
+  <div style="margin:-6px 0 14px"><button class="btn alt sm" id="eCopy">Copy details</button></div>
+  <div class="field hidden" id="eSerialField"><label for="eSerial">Serial number</label><input id="eSerial" maxlength="80" autocomplete="off" placeholder="From the box, or Android Settings, About tablet"></div>
   <div class="two">
     <div class="field"><label>Nickname</label><input id="eNick" maxlength="60" placeholder="e.g. Court 5 left"></div>
     <div class="field"><label>Active</label><select id="eActive"><option value="true">Active</option><option value="false">Disabled (ignored by the court)</option></select></div>
@@ -387,15 +399,16 @@ async function api(method, path, body, retried){
 }
 function rpc(fn, args){ return api('POST', 'rpc/' + fn, args || {}); }
 
-// The extra columns exist once sql/remote_updates.sql is applied; until then the list loads without them.
+// Newer columns arrive with each database change (sql/remote_updates.sql, then sql/device_details.sql in the tablet
+// repository); until a change is applied the list loads without its columns.
+var DEV_EXTRA = [',can_install,can_reopen,update_pushed_at,asset_serial,screen_lock', ',can_install,can_reopen,update_pushed_at', ''];
 async function loadDevices(){
   var tail = '&order=last_seen_at.desc.nullslast&limit=2000';
-  try{
-    var rows = await api('GET', 'court_devices?select=' + DEV_COLS + ',can_install,can_reopen,update_pushed_at' + tail);
-    S.pushReady = true; return rows;
-  }catch(e){
-    var plain = await api('GET', 'court_devices?select=' + DEV_COLS + tail);
-    S.pushReady = false; return plain;
+  for(var i = 0; ; i++){
+    try{
+      var rows = await api('GET', 'court_devices?select=' + DEV_COLS + DEV_EXTRA[i] + tail);
+      S.detailsReady = i === 0; S.pushReady = i < 2; return rows;
+    }catch(e){ if(i === DEV_EXTRA.length - 1) throw e; }
   }
 }
 async function loadAll(){
@@ -412,6 +425,7 @@ async function loadAll(){
   S.clubName = {}; S.clubs.forEach(function(c){ S.clubName[c.id] = c.name; });
   S.clubSettings = {}; (r[3]||[]).forEach(function(c){ S.clubSettings[c.club_id] = c; });
   S.fleetTarget = (r[4] && r[4][0] && r[4][0].target_version_name) || null;
+  S.loadedAt = new Date();
 }
 async function loadReleases(){
   try{
@@ -435,11 +449,10 @@ function effectiveTarget(d){
   return d.target_version_name || (cs && cs.target_version_name) || S.fleetTarget || null;
 }
 function isOnline(d){ return d.last_seen_at && (Date.now() - new Date(d.last_seen_at).getTime()) < ONLINE_MS; }
-// One status per tablet, worst first.
+// The app/update state, worst first. Online or offline is shown separately: for an offline tablet this is what it
+// last reported.
 function statusOf(d){
   if(!d.active) return { key:'disabled', label:'Disabled', cls:'' };
-  if(!d.club_id) return { key:'unassigned', label:'Unassigned', cls:'info' };
-  if(!isOnline(d)) return { key:'offline', label:'Offline', cls:'bad' };
   if(d.update_status === 'failed') return { key:'failed', label:'Update failed', cls:'bad' };
   if(d.update_status === 'needs_tap') return { key:'failed', label:'Needs a tap on site', cls:'bad' };
   var t = effectiveTarget(d);
@@ -456,8 +469,32 @@ function ago(iso){
 function deviceLabel(d){
   return d.nickname || ((d.manufacturer ? d.manufacturer + ' ' : '') + (d.model || 'Tablet'));
 }
-function deviceId(d){
-  return d.serial ? 'Serial ' + d.serial : (d.android_id ? 'Android ID ' + d.android_id : 'No id yet');
+// The code the tablet shows on its own screen: the first 6 characters of its Android ID.
+function deviceCode(d){ return d.android_id ? String(d.android_id).slice(0, 6).toUpperCase() : ''; }
+// A device-owner tablet reports its serial; for the others an admin can type it in.
+function serialOf(d){ return d.serial || d.asset_serial || ''; }
+function serialNote(d){ return d.serial ? 'reported by the tablet' : (d.asset_serial ? 'typed in' : ''); }
+function makeModel(d){ return [d.manufacturer, d.model].filter(Boolean).join(' '); }
+function when(iso){ return iso ? new Date(iso).toLocaleString('en-GB', { dateStyle:'medium', timeStyle:'short' }) : 'never'; }
+function wifiText(d){
+  if(d.wifi_rssi == null) return '';
+  return (d.wifi_rssi >= -60 ? 'Good' : (d.wifi_rssi >= -72 ? 'Fair' : 'Weak')) + ' (' + d.wifi_rssi + ' dBm)';
+}
+function storageText(d){
+  if(d.free_storage_mb == null) return '';
+  return (d.free_storage_mb >= 1024 ? (d.free_storage_mb / 1024).toFixed(1) + ' GB' : d.free_storage_mb + ' MB') + ' free';
+}
+function batteryText(d){
+  if(d.battery_pct == null) return '';
+  return d.battery_pct + '%' + (d.charging === true ? ', on power' : (d.charging === false ? ', not charging' : ''));
+}
+// An Android screen lock matters differently by set-up: a managed tablet should have none, any other tablet needs one
+// because screen pinning alone can be left with a system gesture.
+function lockProblem(d){
+  if(d.screen_lock == null) return '';
+  if(d.is_device_owner && d.screen_lock) return 'Android password is set: remove it on the tablet';
+  if(!d.is_device_owner && !d.screen_lock) return 'No screen lock and not managed: players could leave the app';
+  return '';
 }
 // Can this tablet be updated with nobody at the club? (Reported by app 1.2.0 or later.)
 function remoteReadiness(d){
@@ -470,15 +507,20 @@ function remoteReadiness(d){
 
 // ============================ RENDER: TABLETS ============================
 var STAT_DEFS = [
-  ['all','All tablets'], ['ok','Up to date'], ['behind','Needs update'], ['failed','Update failed'],
-  ['offline','Offline'], ['unassigned','Unassigned']
+  ['all','All tablets'], ['online','Online'], ['offline','Offline'], ['ok','Up to date'], ['behind','Needs update'],
+  ['failed','Update failed'], ['unassigned','Unassigned']
 ];
+function inStat(d, key){
+  if(key === 'all') return true;
+  if(key === 'online') return !!isOnline(d);
+  if(key === 'offline') return !isOnline(d);
+  if(key === 'unassigned') return !d.club_id;
+  return statusOf(d).key === key;
+}
 function renderStats(){
-  var counts = { all:S.devices.length };
-  STAT_DEFS.forEach(function(s){ if(s[0] !== 'all') counts[s[0]] = 0; });
-  S.devices.forEach(function(d){ var k = statusOf(d).key; if(counts[k] !== undefined) counts[k]++; });
   $('stats').innerHTML = STAT_DEFS.map(function(s){
-    return '<div class="stat' + (S.statusFilter === s[0] ? ' on' : '') + '" data-stat="' + s[0] + '"><b>' + counts[s[0]] + '</b><span>' + esc(s[1]) + '</span></div>';
+    var n = S.devices.filter(function(d){ return inStat(d, s[0]); }).length;
+    return '<div class="stat' + (S.statusFilter === s[0] ? ' on' : '') + '" data-stat="' + s[0] + '"><b>' + n + '</b><span>' + esc(s[1]) + '</span></div>';
   }).join('');
 }
 function renderClubFilter(){
@@ -488,34 +530,146 @@ function renderClubFilter(){
     .map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
   $('fClub').value = cur;
 }
-function renderDevices(){
-  renderStats();
+function shownDevices(){
   var q = $('q').value.trim().toLowerCase(), club = $('fClub').value;
-  var rows = S.devices.filter(function(d){
-    if(S.statusFilter !== 'all' && statusOf(d).key !== S.statusFilter) return false;
+  return S.devices.filter(function(d){
+    if(!inStat(d, S.statusFilter)) return false;
     if(club && d.club_id !== club) return false;
     if(q){
-      var hay = [d.nickname, d.serial, d.android_id, d.model, d.manufacturer, d.court_name, S.clubName[d.club_id], d.notes].join(' ').toLowerCase();
+      var hay = [d.nickname, d.serial, d.asset_serial, deviceCode(d), d.android_id, d.model, d.manufacturer, d.court_name, S.clubName[d.club_id], d.notes].join(' ').toLowerCase();
       if(hay.indexOf(q) < 0) return false;
     }
     return true;
   });
+}
+function line(text, cls){ return text ? '<div class="mini' + (cls ? ' ' + cls : '') + '">' + esc(text) + '</div>' : ''; }
+function healthCell(d){
+  if(d.battery_pct == null && d.wifi_rssi == null && d.free_storage_mb == null) return '<span class="faint">Not reported</span>';
+  var battCls = d.battery_pct != null && d.battery_pct < 20 ? 'bad' : (d.charging === false ? 'warn' : '');
+  var wifiCls = d.wifi_rssi != null && d.wifi_rssi < -72 ? 'warn' : '';
+  var spaceCls = d.free_storage_mb != null && d.free_storage_mb < 500 ? 'bad' : '';
+  return (isOnline(d) ? '' : '<div class="mini faint">Last report</div>') +
+    line(batteryText(d) && 'Battery ' + batteryText(d), battCls) +
+    line(wifiText(d) && 'Wi-Fi ' + wifiText(d), wifiCls) +
+    line(storageText(d), spaceCls);
+}
+function renderDevices(){
+  renderStats();
+  var rows = shownDevices();
   $('devBody').innerHTML = rows.map(function(d){
-    var st = statusOf(d), t = effectiveTarget(d);
-    var where = d.club_id ? esc(S.clubName[d.club_id] || '?') + '<div class="mini">' + esc(d.court_name || '') + '</div>' : '<span class="faint">Not assigned</span>';
-    var batt = d.battery_pct == null ? '<span class="faint">-</span>' : esc(d.battery_pct) + '%' + (d.charging ? ' <span class="mini">charging</span>' : '');
-    var wifi = d.wifi_rssi == null ? '<span class="faint">-</span>' : esc(d.wifi_rssi) + ' dBm';
+    var st = statusOf(d), t = effectiveTarget(d), on = isOnline(d), serial = serialOf(d), code = deviceCode(d);
+    var where = d.club_id ? esc(S.clubName[d.club_id] || '?') + line(d.court_name) : '<span class="chip info">Unassigned</span>';
+    var update = d.update_status === 'failed' || d.update_status === 'needs_tap' ? line(d.update_error, 'bad') : '';
     return '<tr class="row">' +
-      '<td><span class="chip ' + st.cls + '">' + esc(st.label) + '</span>' + ((d.update_status === 'failed' || d.update_status === 'needs_tap') && d.update_error ? '<div class="mini">' + esc(d.update_error) + '</div>' : '') + '</td>' +
-      '<td><b>' + esc(deviceLabel(d)) + '</b><div class="mini">' + esc(deviceId(d)) + (d.is_device_owner ? ' &middot; managed' : '') + '</div>' + remoteReadiness(d) + '</td>' +
+      '<td><span class="chip ' + (on ? 'good' : 'bad') + '">' + (on ? 'Online' : 'Offline') + '</span>' +
+        line(d.last_seen_at ? 'Seen ' + ago(d.last_seen_at) : 'Never seen') + '</td>' +
+      '<td><b>' + esc(deviceLabel(d)) + '</b>' +
+        line([code && 'Code ' + code, serial ? 'Serial ' + serial : 'No serial recorded'].filter(Boolean).join(' \u00b7 ')) +
+        line([makeModel(d), d.android_version && 'Android ' + d.android_version].filter(Boolean).join(' \u00b7 ')) +
+        (d.is_device_owner ? line('Managed (device owner)') : '') + '</td>' +
       '<td>' + where + '</td>' +
-      '<td>' + esc(d.app_version_name || '-') + '</td>' +
-      '<td>' + (t ? esc(t) : '<span class="faint">none</span>') + '</td>' +
-      '<td>' + batt + '</td><td>' + wifi + '</td>' +
-      '<td>' + esc(ago(d.last_seen_at)) + '</td>' +
+      '<td><b>' + esc(d.app_version_name || '-') + '</b>' + (t && t !== d.app_version_name ? ' <span class="mini">target ' + esc(t) + '</span>' : '') +
+        '<div style="margin-top:4px"><span class="chip ' + st.cls + '">' + esc(st.label) + '</span></div>' + update + remoteReadiness(d) + '</td>' +
+      '<td>' + healthCell(d) + line(lockProblem(d), 'warn') + '</td>' +
       '<td><button class="btn alt sm" data-edit="' + esc(d.id) + '">Manage</button></td></tr>';
   }).join('');
   $('devEmpty').textContent = rows.length ? '' : (S.devices.length ? 'No tablets match this filter.' : 'No tablets have checked in yet. Install the app on a tablet and open it: it will appear here as Unassigned.');
+  $('devUpdated').textContent = S.loadedAt ? 'Updated ' + S.loadedAt.toLocaleTimeString('en-GB') + ', refreshes every minute' : '';
+}
+
+// ============================ TABLET DETAILS AND EXPORT ============================
+// [group, [[label, value]]]: shown in the Manage dialog and copied as plain text.
+function deviceFacts(d){
+  var st = statusOf(d), t = effectiveTarget(d), serial = serialOf(d);
+  var handsOff = d.can_install == null || d.can_reopen == null ? 'Not reported'
+    : (d.can_install && d.can_reopen ? 'Yes' : 'No: ' + [!d.can_install ? 'needs a tap to install' : '', !d.can_reopen ? 'may not reopen by itself' : ''].filter(Boolean).join(', '));
+  return [
+    ['Connection', [
+      ['Now', isOnline(d) ? 'Online' : 'Offline'],
+      ['Last check-in', d.last_seen_at ? when(d.last_seen_at) + ' (' + ago(d.last_seen_at) + ')' : 'never'],
+      ['First seen', when(d.first_seen_at)],
+      ['Wi-Fi signal', wifiText(d) || 'Not reported']
+    ]],
+    ['Identity', [
+      ['Code on the tablet screen', deviceCode(d) || 'Not reported'],
+      ['Serial number', serial ? serial + ' (' + serialNote(d) + ')' : 'Not recorded'],
+      ['Make and model', makeModel(d) || 'Not reported'],
+      ['Android version', d.android_version || 'Not reported'],
+      ['Android ID', d.android_id || 'Not reported']
+    ]],
+    ['App and updates', [
+      ['App version', (d.app_version_name || 'Not reported') + (d.app_version_code ? ' (build ' + d.app_version_code + ')' : '')],
+      ['Target version', t || 'None set'],
+      ['Update state', st.label + (d.update_error ? ': ' + d.update_error : '')],
+      ['Hands-off updates', handsOff],
+      ['Managed (device owner)', d.is_device_owner ? 'Yes' : 'No'],
+      ['Android screen lock', d.screen_lock == null ? 'Not reported' : (d.screen_lock ? 'On' : 'Off')]
+    ]],
+    ['Health', [
+      ['Battery', batteryText(d) || 'Not reported'],
+      ['Storage', storageText(d) || 'Not reported']
+    ]]
+  ];
+}
+function factsHtml(d){
+  return (lockProblem(d) ? '<div class="mini warn" style="margin-top:10px">' + esc(lockProblem(d)) + '</div>' : '') +
+    deviceFacts(d).map(function(g){
+      return '<h4>' + esc(g[0]) + '</h4><dl>' + g[1].map(function(f){ return '<div><dt>' + esc(f[0]) + '</dt><dd>' + esc(f[1]) + '</dd></div>'; }).join('') + '</dl>';
+    }).join('');
+}
+function factsText(d){
+  var where = d.club_id ? (S.clubName[d.club_id] || '?') + ', ' + (d.court_name || '') : 'Unassigned';
+  return [deviceLabel(d), where].concat(deviceFacts(d).map(function(g){
+    return '\n' + g[0] + '\n' + g[1].map(function(f){ return f[0] + ': ' + f[1]; }).join('\n');
+  })).join('\n');
+}
+function copyDetails(){
+  var d = S.editing; if(!d) return;
+  var say = function(text, good){ $('eMsg').className = good ? 'err ok' : 'err'; $('eMsg').textContent = text; };
+  if(!navigator.clipboard) return say('This browser will not copy: select the text instead.');
+  navigator.clipboard.writeText(factsText(d)).then(function(){ say('Details copied.', true); }, function(){ say('Could not copy: select the text instead.'); });
+}
+// Text from tablets is untrusted: a cell that starts like a formula is quoted so a spreadsheet will not run it.
+function csvCell(v){
+  var s = v == null ? '' : String(v);
+  if(typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+  return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+}
+function csvOf(rows){
+  var cols = [
+    ['Online', function(d){ return isOnline(d) ? 'Yes' : 'No'; }],
+    ['Nickname', function(d){ return d.nickname; }],
+    ['Club', function(d){ return d.club_id ? S.clubName[d.club_id] : ''; }],
+    ['Court', function(d){ return d.court_name; }],
+    ['Code', deviceCode],
+    ['Serial number', serialOf],
+    ['Serial source', serialNote],
+    ['Android ID', function(d){ return d.android_id; }],
+    ['Manufacturer', function(d){ return d.manufacturer; }],
+    ['Model', function(d){ return d.model; }],
+    ['Android version', function(d){ return d.android_version; }],
+    ['App version', function(d){ return d.app_version_name; }],
+    ['Target version', effectiveTarget],
+    ['Update state', function(d){ return statusOf(d).label; }],
+    ['Battery %', function(d){ return d.battery_pct; }],
+    ['Charging', function(d){ return d.charging == null ? '' : (d.charging ? 'Yes' : 'No'); }],
+    ['Wi-Fi dBm', function(d){ return d.wifi_rssi; }],
+    ['Free storage MB', function(d){ return d.free_storage_mb; }],
+    ['Managed', function(d){ return d.is_device_owner ? 'Yes' : 'No'; }],
+    ['Screen lock', function(d){ return d.screen_lock == null ? '' : (d.screen_lock ? 'On' : 'Off'); }],
+    ['Last seen', function(d){ return d.last_seen_at; }],
+    ['First seen', function(d){ return d.first_seen_at; }],
+    ['Notes', function(d){ return d.notes; }]
+  ];
+  return [cols.map(function(c){ return c[0]; })].concat(rows.map(function(d){ return cols.map(function(c){ return c[1](d); }); }))
+    .map(function(r){ return r.map(csvCell).join(','); }).join('\r\n');
+}
+function downloadCsv(){
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['\ufeff' + csvOf(shownDevices())], { type:'text/csv;charset=utf-8' }));
+  a.download = 'padeja-court-tablets-' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
 }
 
 // ============================ RENDER: UPDATES ============================
@@ -555,9 +709,10 @@ function openEdit(id){
   var d = S.devices.find(function(x){ return x.id === id; }); if(!d) return;
   S.editing = d;
   $('editTitle').textContent = deviceLabel(d);
-  $('editInfo').innerHTML = esc(deviceId(d)) + ' &middot; ' + esc([d.manufacturer, d.model].filter(Boolean).join(' ')) + ' &middot; Android ' + esc(d.android_version || '?') +
-    ' &middot; app ' + esc(d.app_version_name || '?') + ' &middot; free storage ' + esc(d.free_storage_mb == null ? '?' : d.free_storage_mb + ' MB') +
-    ' &middot; first seen ' + esc(d.first_seen_at ? new Date(d.first_seen_at).toLocaleDateString() : '?') + (d.is_device_owner ? ' &middot; device owner (silent updates)' : ' &middot; not device owner');
+  $('editInfo').innerHTML = factsHtml(d);
+  // The serial box appears once the database can store it, and only for tablets that cannot report their own.
+  $('eSerialField').classList.toggle('hidden', !S.detailsReady || !!d.serial);
+  $('eSerial').value = d.asset_serial || '';
   $('eNick').value = d.nickname || '';
   $('eActive').value = d.active ? 'true' : 'false';
   $('eClub').innerHTML = '<option value="">Unassigned</option>' + S.clubs.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
@@ -588,11 +743,13 @@ async function saveEdit(){
   var club = $('eClub').value, court = $('eCourt').value.trim();
   if(club && !court){ $('eMsg').textContent = 'Choose or type the court for this club.'; return; }
   $('eSave').disabled = true; $('eMsg').textContent = ''; $('eMsg').className = 'err';
+  var patch = {
+    club_id: club || null, court_name: club ? court : null,
+    nickname: $('eNick').value.trim() || null, notes: $('eNotes').value.trim() || null,
+    active: $('eActive').value === 'true', target_version_name: $('eTarget').value || null };
+  if(S.detailsReady && !d.serial) patch.asset_serial = $('eSerial').value.trim() || null;
   try{
-    await rpc('court_admin_update_device', { p_device_id: d.id, p_patch: {
-      club_id: club || null, court_name: club ? court : null,
-      nickname: $('eNick').value.trim() || null, notes: $('eNotes').value.trim() || null,
-      active: $('eActive').value === 'true', target_version_name: $('eTarget').value || null } });
+    await rpc('court_admin_update_device', { p_device_id: d.id, p_patch: patch });
     $('editDlg').close(); await refresh();
   }catch(e){ $('eMsg').textContent = 'Could not save: ' + e.message; }
   $('eSave').disabled = false;
@@ -1166,6 +1323,7 @@ function wire(){
   $('devBody').addEventListener('click', function(e){ var b = e.target.closest('[data-edit]'); if(b) openEdit(b.getAttribute('data-edit')); });
   $('eClub').addEventListener('change', function(){ fillCourts(); showPair(); });
   $('eCourt').addEventListener('input', showPair);
+  $('devCsv').onclick = downloadCsv; $('eCopy').onclick = copyDetails;
   $('eSave').onclick = saveEdit; $('eDelete').onclick = deleteDevice; $('eCancel').onclick = function(){ $('editDlg').close(); };
   $('fleetApply').onclick = applyFleet; $('clubApply').onclick = applyClub;
   $('fleetPush').onclick = function(){ pushNow('fleet', null, $('fleetTarget').value, $('pushForce').checked, 'EVERY tablet'); };
