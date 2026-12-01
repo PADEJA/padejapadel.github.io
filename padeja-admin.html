@@ -105,10 +105,6 @@
   .two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
   .actions{display:flex;gap:10px;justify-content:flex-end;margin-top:16px;flex-wrap:wrap}
   @media (max-width:640px){ .two,.facts dl{grid-template-columns:1fr} .wrap{padding:14px} }
-  /* kiosk details list */
-  .kfacts{display:grid;grid-template-columns:max-content 1fr;gap:4px 14px;font-size:13px;margin-bottom:14px;max-height:34vh;overflow:auto}
-  .kfacts dt{color:var(--tertiary);font-weight:700}
-  .kfacts dd{color:var(--text);overflow-wrap:anywhere;user-select:text}
 </style>
 </head>
 <body>
@@ -248,7 +244,7 @@
             <input id="kq" type="search" placeholder="Search name, serial, tag, club, address...">
             <select id="kfClub"><option value="">All clubs</option></select>
             <button class="btn alt sm" id="kReload">Refresh</button>
-            <span class="mini" id="kRefreshed" style="align-self:center"></span>
+            <span class="mini" id="kRefreshed" style="margin-left:auto;align-self:center"></span>
           </div>
           <div class="scroll">
             <table>
@@ -319,7 +315,8 @@
 <!-- ===================== edit kiosk ===================== -->
 <dialog id="kDlg">
   <h3 id="kTitle">Kiosk</h3>
-  <dl class="kfacts" id="kInfo"></dl>
+  <div class="facts" id="kInfo"></div>
+  <div style="margin:-6px 0 14px"><button class="btn alt sm" id="kCopy">Copy details</button></div>
   <div class="two">
     <div class="field"><label for="kNick">Nickname</label><input id="kNick" maxlength="60" placeholder="e.g. Bar TV"></div>
     <div class="field"><label for="kActive">Active</label><select id="kActive"><option value="true">Active</option><option value="false">Disabled (no updates)</option></select></div>
@@ -1015,45 +1012,64 @@ function renderKiosks(){
     return '<tr><td><b>' + esc(r.name) + '</b>' + (i === 0 ? ' <span class="chip info">latest</span>' : '') + '</td><td>' + esc(r.published ? new Date(r.published).toLocaleString() : '') + '</td><td>' + (onVer[r.name] || 0) + '</td><td class="mini">' + esc(first) + '</td></tr>';
   }).join('') || '<tr><td colspan="4" class="faint">No releases published yet.</td></tr>';
 }
-// [label, value] pairs for the Manage window; empty values are left out.
-function kioskFactRows(d){
+// [heading, [[label, value], ...]] for the Manage window, laid out like the tablet details; empty values are left out.
+function kioskFactGroups(d){
   var f = kioskFacts(d), perm = function(v){ return v === true ? 'yes' : v === false ? 'NO' : ''; };
-  var when = function(v){ var n = kioskNumber(v); var date = n == null ? new Date(v) : new Date(n); return v && !isNaN(date) ? date.toLocaleString() : ''; };
-  var join = function(parts){ return parts.filter(Boolean).join(' · '); };
+  var date = function(v){ var n = kioskNumber(v); var t = n == null ? new Date(v) : new Date(n); return v && !isNaN(t) ? t.toLocaleString() : ''; };
+  var join = function(parts){ return parts.filter(Boolean).join(' \u00B7 '); };
+  var reports = d.details && Object.keys(d.details).length;
   return [
-    ['Status', (kioskOnline(d) ? 'Online' : 'Offline') + ', last seen ' + ago(d.last_seen_at)],
-    ['Club', kioskClubName(d.club_code)],
-    ['Serial', d.serial ? d.serial + ' (from the device)' : d.serial_typed ? d.serial_typed + ' (typed here)' : 'not recorded'],
-    ['Device tag', kioskTag(d)],
-    ['Android ID', d.android_id],
-    ['Device name', f.device_name],
-    ['Model', join([d.manufacturer, d.model])],
-    ['Android', join([d.android_version ? d.android_version + (d.sdk_int ? ' (SDK ' + d.sdk_int + ')' : '') : '', f.security_patch ? 'security patch ' + f.security_patch : ''])],
-    ['Firmware', f.firmware],
-    ['Web view', f.webview],
-    ['Kiosk app', join([(d.app_version_name || '?') + ' (build ' + (d.app_version_code == null ? '?' : d.app_version_code) + ')', f.app_updated_ms ? 'installed ' + when(f.app_updated_ms) : ''])],
-    ['On screen', f.showing],
-    ['Screen size', f.screen_size],
-    ['Network', join([f.connection, d.local_ip, kioskWifi(f.wifi_rssi) ? 'Wi-Fi signal ' + kioskWifi(f.wifi_rssi) : ''])],
-    ['From a PC there', d.local_ip ? 'adb connect ' + d.local_ip + ':5555' : ''],
-    ['Free space', join([f.free_storage_mb ? kioskSize(f.free_storage_mb) + ' storage' : '', f.free_ram_mb ? kioskSize(f.free_ram_mb) + ' memory' : ''])],
-    ['Switched on for', kioskDuration(f.uptime_s)],
-    ['Last used', f.idle_s != null ? kioskDuration(f.idle_s) + ' before the last report' : (d.details && Object.keys(d.details).length ? 'not since the kiosk app started' : '')],
-    ['Camera code', f.camera_code_set === 'true' ? 'set' : f.camera_code_set === 'false' ? 'not set' : ''],
-    ['Opens by itself', perm(d.can_reopen)],
-    ['Installs updates', perm(d.can_install)],
-    ['First seen', when(d.first_seen_at)],
-    ['Last seen', when(d.last_seen_at)],
-    ['Kiosk says', d.update_note]
-  ];
+    ['Status', [
+      ['Online', (kioskOnline(d) ? 'Yes' : 'No') + ', last seen ' + ago(d.last_seen_at)],
+      ['Club', kioskClubName(d.club_code)],
+      ['On screen', f.showing],
+      ['Last used', f.idle_s != null ? kioskDuration(f.idle_s) + ' before the last report' : (reports ? 'not since the kiosk app started' : '')],
+      ['First seen', date(d.first_seen_at)],
+      ['Last seen', date(d.last_seen_at)],
+      ['Kiosk says', d.update_note]]],
+    ['Device', [
+      ['Serial', d.serial ? d.serial + ' (from the device)' : d.serial_typed ? d.serial_typed + ' (typed here)' : 'not recorded'],
+      ['Device tag', kioskTag(d)],
+      ['Android ID', d.android_id],
+      ['Device name', f.device_name],
+      ['Model', join([d.manufacturer, d.model])],
+      ['Screen size', f.screen_size]]],
+    ['Software', [
+      ['Kiosk app', join([(d.app_version_name || '?') + ' (build ' + (d.app_version_code == null ? '?' : d.app_version_code) + ')', f.app_updated_ms ? 'installed ' + date(f.app_updated_ms) : ''])],
+      ['Android', join([d.android_version ? d.android_version + (d.sdk_int ? ' (SDK ' + d.sdk_int + ')' : '') : '', f.security_patch ? 'security patch ' + f.security_patch : ''])],
+      ['Firmware', f.firmware],
+      ['Web view', f.webview],
+      ['Opens by itself', perm(d.can_reopen)],
+      ['Installs updates', perm(d.can_install)],
+      ['Camera code', f.camera_code_set === 'true' ? 'set' : f.camera_code_set === 'false' ? 'not set' : '']]],
+    ['Network and health', [
+      ['Connection', f.connection],
+      ['Address', d.local_ip],
+      ['Wi-Fi signal', kioskWifi(f.wifi_rssi)],
+      ['From a PC there', d.local_ip ? 'adb connect ' + d.local_ip + ':5555' : ''],
+      ['Free storage', kioskSize(f.free_storage_mb)],
+      ['Free memory', kioskSize(f.free_ram_mb)],
+      ['Switched on for', kioskDuration(f.uptime_s)]]]
+  ].map(function(g){ return [g[0], g[1].filter(function(r){ return r[1]; })]; }).filter(function(g){ return g[1].length; });
+}
+function kioskFactsHtml(d){
+  return kioskFactGroups(d).map(function(g){
+    return '<h4>' + esc(g[0]) + '</h4><dl>' + g[1].map(function(r){ return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>';
+  }).join('') + (d.details && Object.keys(d.details).length ? '' : '<div class="mini warn" style="margin-top:10px">More details appear once this kiosk runs 1.0.7 or later and the database update is in.</div>');
+}
+async function copyKiosk(){
+  var d = S.kioskEditing; if(!d) return;
+  var text = [kioskLabel(d) + ', ' + kioskClubName(d.club_code)].concat(kioskFactGroups(d).map(function(g){
+    return '\n' + g[0] + '\n' + g[1].map(function(r){ return r[0] + ': ' + r[1]; }).join('\n'); })).join('\n');
+  try{ await navigator.clipboard.writeText(text); $('kCopy').textContent = 'Copied'; }
+  catch(e){ $('kCopy').textContent = 'Could not copy: select the text instead'; }
 }
 function openKiosk(id){
   var d = ((S.kiosk && S.kiosk.devices) || []).find(function(x){ return x.id === id; }); if(!d) return;
   S.kioskEditing = d;
   $('kTitle').textContent = kioskLabel(d);
-  $('kInfo').innerHTML = kioskFactRows(d).map(function(r){
-    return r[1] ? '<dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd>' : '';
-  }).join('') + (d.details && Object.keys(d.details).length ? '' : '<dt>More</dt><dd class="muted">More details appear once this kiosk runs 1.0.7 or later and the database update is in.</dd>');
+  $('kInfo').innerHTML = kioskFactsHtml(d);
+  $('kCopy').textContent = 'Copy details';
   // A serial the kiosk reports itself wins; otherwise it can be typed here (needs sql/kiosk_details.sql).
   var canType = d.serial_typed !== undefined && !d.serial;
   $('kSerial').value = d.serial || d.serial_typed || '';
@@ -1407,6 +1423,7 @@ function wire(){
   $('kFleetPush').onclick = function(){ pushKiosks('fleet', null, $('kFleetTarget').value, $('kForce').checked, 'EVERY kiosk'); };
   $('kClubPush').onclick = function(){ var c = $('kClubTargetClub').value; if(c) pushKiosks('club', c, $('kClubTargetVer').value, $('kForce').checked, 'every kiosk at ' + kioskClubName(c)); };
   $('kPush').onclick = pushKiosk;
+  $('kCopy').onclick = copyKiosk;
   KIOSK_PICKS.forEach(function(id){ $(id).addEventListener('change', function(){ $(id).setAttribute('data-picked', $(id).value); }); });
   setInterval(function(){ if(S.devicesLoaded && DEVICE_VIEWS.indexOf(S.view) >= 0 && !$('editDlg').open && !$('kDlg').open) refresh().catch(function(){}); }, 60000);
 }
