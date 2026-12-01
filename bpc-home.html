@@ -264,7 +264,8 @@ window.BPCGate = (function(){
           method: "POST",
           keepalive: true,
           headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" },
-          body: JSON.stringify({ court: court })
+          // The function accepts a signed-in user or the club access code.
+          body: JSON.stringify({ court: court, code: BPCGate.get() })
         }).catch(function(){});
       } catch(e){ /* never block the click */ }
     }
