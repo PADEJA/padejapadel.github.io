@@ -83,13 +83,14 @@
 
 <header>
   <div class="logo"><i>PADEJA</i> Court tablets<small>Idle screens &amp; sponsors</small></div>
-  <div class="right">
-    <select id="clubSel" class="hidden"></select>
-  </div>
 </header>
 
 <div class="wrap">
   <div class="err" id="loadMsg"></div>
+  <div class="card hidden" id="clubCard">
+    <div class="field" style="margin:0"><label for="clubSel">Club</label><select id="clubSel"></select></div>
+    <p class="sub" id="clubSub" style="margin:8px 0 0"></p>
+  </div>
   <div id="appView" class="hidden">
 
     <div class="card">
@@ -170,7 +171,33 @@ async function loadClubs(){
   } else {
     (S.access.booking_clubs || []).forEach(function(c){ map[c.id] = c.name; });
   }
-  S.clubs = Object.keys(map).map(function(id){ return { id:id, name:map[id] }; }).sort(function(x,y){ return x.name.localeCompare(y.name); });
+  // how many tablets each club has, so clubs with tablets can be listed first
+  var n = {};
+  (await api('GET','court_devices?active=eq.true&club_id=not.is.null&select=club_id').catch(function(){ return []; }) || [])
+    .forEach(function(d){ n[d.club_id] = (n[d.club_id] || 0) + 1; });
+  S.clubs = Object.keys(map).map(function(id){ return { id:id, name:map[id], tablets:n[id] || 0 }; }).sort(function(x,y){ return x.name.localeCompare(y.name); });
+}
+function clubOptions(){
+  function opt(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + (c.tablets ? ' (' + c.tablets + ' tablet' + (c.tablets > 1 ? 's' : '') + ')' : '') + '</option>'; }
+  var withT = S.clubs.filter(function(c){ return c.tablets; }), rest = S.clubs.filter(function(c){ return !c.tablets; });
+  if(!withT.length || !rest.length) return S.clubs.map(opt).join('');
+  return '<optgroup label="Clubs with tablets">' + withT.map(opt).join('') + '</optgroup><optgroup label="Other clubs">' + rest.map(opt).join('') + '</optgroup>';
+}
+function pickClub(){
+  var has = function(id){ return id && S.clubs.some(function(c){ return c.id === id; }); };
+  var fromLink = new URLSearchParams(location.search).get('club'), last = null;
+  try{ last = localStorage.getItem('padeja.clubAds.club'); }catch(e){}
+  if(has(fromLink)) return fromLink;
+  if(has(last)) return last;
+  var withT = S.clubs.filter(function(c){ return c.tablets; });
+  return (withT[0] || S.clubs[0]).id;
+}
+function showClub(){
+  var c = S.clubs.filter(function(x){ return x.id === S.clubId; })[0];
+  $('clubSub').textContent = S.clubs.length > 1 ? 'Each club has its own slides and idle settings. Everything below is for this club only.' : '';
+  document.title = 'Tablet screens · ' + (c ? c.name : 'Padeja');
+  try{ localStorage.setItem('padeja.clubAds.club', S.clubId); }catch(e){}
+  var u = new URL(location.href); u.searchParams.set('club', S.clubId); history.replaceState(null, '', u);
 }
 
 async function loadClub(){
@@ -360,15 +387,16 @@ async function saveIdle(){
 async function enter(){
   await loadClubs();
   if(!S.clubs.length){ $('loadMsg').textContent = 'This account does not manage a club yet. Ask Padeja to add you.'; return; }
-  $('clubSel').innerHTML = S.clubs.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
-  $('clubSel').classList.toggle('hidden', S.clubs.length < 2);
-  S.clubId = S.clubs[0].id; $('clubSel').value = S.clubId;
+  $('clubSel').innerHTML = clubOptions();
+  $('clubSel').disabled = S.clubs.length < 2;
+  $('clubCard').classList.remove('hidden');
+  S.clubId = pickClub(); $('clubSel').value = S.clubId; showClub();
   $('appView').classList.remove('hidden'); await loadClub();
 }
 function wire(){
   $('clubSel').onchange = async function(){
     if(S.dirty && !confirm('You have unsaved changes for this club. Switch anyway and lose them?')){ $('clubSel').value = S.clubId; return; }
-    S.clubId = $('clubSel').value; await loadClub();
+    S.clubId = $('clubSel').value; showClub(); await loadClub();
   };
   var drop = $('drop'), file = $('file');
   drop.onclick = function(){ file.click(); };
