@@ -111,6 +111,11 @@ window.BPCGate = (function(){
   .tiles.two{ grid-template-columns:1fr 1fr; }
   .tiles.one{ grid-template-columns:1fr; }
   .tiles.six{ grid-template-columns:repeat(6,1fr); }
+  .tiles.five{ grid-template-columns:repeat(5,1fr); }
+  /* header row aligned above a 5-tile row */
+  .heads5{ display:grid; grid-template-columns:repeat(5,1fr); gap:1.6cqw; }
+  .heads5 .h-live{ grid-column:1 / 3; }
+  .heads5 .h-comp{ grid-column:3 / 6; }
 
   .tile{ position:relative; display:flex; flex-direction:column; justify-content:center; gap:.8cqh;
     padding:2.4cqh 2.2cqw; border-radius:1.8cqh; overflow:hidden;
@@ -170,9 +175,12 @@ window.BPCGate = (function(){
 
     <div class="menu">
 
-      <div class="group">
-        <div class="group-h"><span class="t">Live &amp; Feed</span><span class="r"></span></div>
-        <div class="tiles two">
+      <div class="group full">
+        <div class="heads5">
+          <div class="group-h h-live"><span class="t">Live &amp; Feed</span><span class="r"></span></div>
+          <div class="group-h h-comp"><span class="t">Competitions</span><span class="r"></span></div>
+        </div>
+        <div class="tiles five">
           <a class="tile" style="--acc:#34D6C6" href="padeja-display-brentwood.html">
             <span class="go">&#8599;</span>
             <span class="ico">&#128250;</span>
@@ -191,12 +199,6 @@ window.BPCGate = (function(){
             <span class="ttl">Live Court Scores</span>
             <span class="desc">All 6 courts on one wall</span>
           </a>
-        </div>
-      </div>
-
-      <div class="group">
-        <div class="group-h"><span class="t">Competitions</span><span class="r"></span></div>
-        <div class="tiles two">
           <a class="tile" style="--acc:#F2C14E" href="padeja-display-brentwood.html">
             <span class="go">&#8599;</span>
             <span class="ico">&#127942;</span>
@@ -209,24 +211,18 @@ window.BPCGate = (function(){
             <span class="ttl">Preferred Partners</span>
             <span class="desc">Member discounts &amp; offers</span>
           </a>
+          <a class="tile" style="--acc:#C6F24E" href="MemberBenefits.html">
+            <span class="go">&#8599;</span>
+            <span class="ico">&#128183;</span>
+            <span class="ttl">Member Benefits</span>
+            <span class="desc">Play more, pay less</span>
+          </a>
         </div>
       </div>
 
       <div class="group full" id="enterGroup" style="display:none">
         <div class="group-h"><span class="t">Enter a Competition</span><span class="r"></span></div>
         <div id="enterComps" class="enter-wrap"></div>
-      </div>
-
-      <div class="group full">
-        <div class="group-h"><span class="t">Member Benefits</span><span class="r"></span></div>
-        <div class="tiles one">
-          <a class="tile" style="--acc:#C6F24E" href="MemberBenefits.html">
-            <span class="go">&#8599;</span>
-            <span class="ico">&#127915;</span>
-            <span class="ttl">Member Benefits</span>
-            <span class="desc">Play more, pay less &mdash; save on courts &amp; with 19 local partners</span>
-          </a>
-        </div>
       </div>
 
       <div class="group full">
