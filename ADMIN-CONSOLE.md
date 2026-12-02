@@ -52,6 +52,33 @@ The **Store** and **Benefits** pages also still open with their old passcodes.
 
 Check the email address carefully before you give access. Anyone who controls that account gets it.
 
+## Court tablets and clubhouse kiosks
+
+*(Super-admins only: **Devices** in the menu.)*
+
+| Tab | What you can do |
+|---|---|
+| **Tablets** | Every court tablet: whether it is online, serial number, club and court, app version and health. Search, filter by club, and **Download list (CSV)**. **Manage** on a tablet shows full details and lets you type in a serial number or change its club and court. |
+| **App updates** | Choose which tablet app version is installed |
+| **Staff PIN** | The PIN club staff use on a tablet's settings |
+| **Kiosks** | Every clubhouse TV kiosk: online, serial number, tag, club, what is on screen, network and app version. **Manage** shows full details, with **Copy details**. |
+
+**Updates only happen when you choose them.** Publishing a new release installs nothing by itself.
+
+- **Push now** installs at the device's next check-in (about a minute for tablets, a couple of minutes for kiosks). It waits for a match to finish unless you tick the box to push anyway.
+- **Set for later** installs at a quiet moment: a tablet when its court has had no activity for 2 minutes,
+  a kiosk just after it starts up or between 2am and 5am.
+- A device that is offline picks the update up when it comes back. Try a new version on one device first.
+- Android will not install a lower version. To go back, publish the old code as a new, higher release.
+- You can do this for all devices, one club, or a single device.
+
+A serial number reported by the device itself always wins. If a device cannot report one, type it in under **Manage**.
+
+## Tablet screens (idle slides)
+
+Open **Tablet screens**, then choose the club in the **Club** box at the top. Clubs that have tablets are listed first.
+Each club has its own slides and its own idle settings, so every club's screens can be different.
+
 ## Resetting a password
 
 **Users** → find the person → **Manage** → **Send password reset email**.
@@ -118,4 +145,10 @@ git push
 - Padeja icon on the browser tab.
 - Super-admins reach court booking and every store with the same sign-in.
 - Court tablets have new **Push now** and **Set for later** buttons under Devices → App updates.
-  **Push now** stays greyed out until its database change is switched on.
+
+## What changed on 1 and 2 December 2026
+
+- Clubhouse kiosks get **Push now** and **Set for later**, like the tablets.
+- **Devices → Kiosks** and **Devices → Tablets** show whether each device is online, its serial number and full details.
+- Tablets can be downloaded as a CSV list.
+- **Tablet screens** has a **Club** box at the top and opens on a club that has tablets.
