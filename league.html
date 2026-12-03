@@ -4,110 +4,154 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Brentwood Padel — Live League</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
 <style>
   :root{
-    --navy:#0B1C33; --navy2:#122743; --lime:#C6F24E; --ink:#Eaf1fb;
-    --muted:#8ba0bd; --line:#1e3350; --gold:#F2C84E;
+    --red:#7a1420; --red2:#560e17; --red3:#360810;
+    --gold:#F2C85A; --gold2:#E8B54A; --cream:#FFF7E8; --muted:#D7A98C;
+    --green:#1f7a43; --panel:rgba(0,0,0,.30); --line:rgba(242,200,90,.35);
   }
   *{box-sizing:border-box;margin:0;padding:0}
   html,body{height:100%}
   body{
-    background:var(--navy); color:var(--ink);
+    background:radial-gradient(ellipse at 50% -10%, #8a1a26 0%, var(--red) 34%, var(--red2) 66%, var(--red3) 100%);
+    color:var(--cream);
     font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
     overflow:hidden;
   }
-  .wrap{height:100vh;display:flex;flex-direction:column;padding:2.2vh 2.4vw}
-  header{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;margin-bottom:1.6vh}
-  .brand{display:flex;align-items:baseline;gap:.7vw}
-  .brand .club{font-weight:800;letter-spacing:.14em;font-size:1.5vw;color:var(--lime);text-transform:uppercase}
-  .brand .evt{font-weight:700;font-size:1.5vw;color:var(--ink)}
-  .brand .evt small{color:var(--muted);font-weight:600}
-  .status{display:flex;align-items:center;gap:.9vw;font-size:1.0vw;color:var(--muted)}
-  .live{display:inline-flex;align-items:center;gap:.5vw;color:var(--navy);background:var(--lime);
-        font-weight:800;letter-spacing:.08em;padding:.5vh 1.0vw;border-radius:999px;font-size:1.0vw}
-  .live .dot{width:.8vw;height:.8vw;border-radius:50%;background:var(--navy);animation:blink 1.4s infinite}
+  /* falling snow */
+  #snow{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+  .flake{position:absolute;top:-6vh;color:#fff;text-shadow:0 0 4px rgba(255,255,255,.5);animation-name:fall;animation-timing-function:linear;animation-iteration-count:infinite;will-change:transform}
+  @keyframes fall{0%{transform:translateY(-6vh) translateX(0) rotate(0deg)}100%{transform:translateY(110vh) translateX(4vw) rotate(360deg)}}
+  /* christmas lights */
+  .lights{position:fixed;top:0;left:0;right:0;height:2.2vh;z-index:6;display:flex;justify-content:space-between;align-items:flex-start;padding:0 1vw;border-top:2px solid rgba(255,255,255,.12)}
+  .bulb{width:.9vw;height:1.3vw;border-radius:50%;margin-top:.3vh;position:relative;animation:twinkle 2.4s infinite ease-in-out}
+  .bulb::before{content:"";position:absolute;top:-.4vh;left:50%;transform:translateX(-50%);width:.3vw;height:.5vh;background:#3a2a10;border-radius:2px}
+  @keyframes twinkle{0%,100%{opacity:1;filter:brightness(1.2)}50%{opacity:.55;filter:brightness(.7)}}
+
+  .wrap{position:relative;z-index:2;height:100vh;display:flex;flex-direction:column;padding:3.0vh 2.4vw 2.0vh}
+  header{display:flex;align-items:center;gap:2vw;flex:0 0 auto;margin-bottom:1.4vh}
+  .blogo{height:7.4vh;width:auto;background:#FFF7E8;border-radius:10px;padding:.7vh 1.0vw;box-shadow:0 2px 10px rgba(0,0,0,.4)}
+  .titlewrap{flex:1 1 auto;text-align:center;min-width:0}
+  .title{font-family:"Mountains of Christmas","Segoe UI",cursive;font-weight:700;color:var(--gold);
+         font-size:5.4vh;line-height:1;text-shadow:0 2px 0 #7a5410, 0 0 18px rgba(242,200,90,.35);
+         white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{color:var(--cream);opacity:.85;font-size:1.5vh;letter-spacing:.22em;text-transform:uppercase;margin-top:.4vh}
+  .status{display:flex;align-items:center;gap:1.0vw;flex:0 0 auto}
+  .statcol{display:flex;flex-direction:column;align-items:flex-end;gap:.5vh}
+  .live{display:inline-flex;align-items:center;gap:.5vw;color:#fff;background:var(--green);
+        font-weight:800;letter-spacing:.08em;padding:.5vh 1.0vw;border-radius:999px;font-size:1.5vh;box-shadow:0 0 0 2px rgba(255,255,255,.15)}
+  .live .dot{width:.8vw;height:.8vw;border-radius:50%;background:#fff;animation:blink 1.4s infinite}
   @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
-  h1{font-size:2.3vw;font-weight:800;margin-bottom:1.4vh;letter-spacing:.01em}
-  h1 .accent{color:var(--lime)}
+  .upd{color:var(--muted);font-size:1.4vh}
+  .plogo{height:6.2vh;width:auto;border-radius:12px;box-shadow:0 2px 8px rgba(0,0,0,.5)}
+
   .board{flex:1 1 auto;display:grid;grid-template-columns:1fr;gap:0 2.4vw;min-height:0}
   .board.two{grid-template-columns:1fr 1fr}
   .col{display:flex;flex-direction:column;min-height:0}
   .row{display:grid;grid-template-columns:3.4vw 1fr auto;align-items:center;gap:1vw;
-       background:var(--navy2);border-radius:12px;padding:0 1.2vw;margin-bottom:.9vh;flex:1 1 0;min-height:0}
-  .row.lead{background:linear-gradient(90deg,rgba(198,242,78,.16),rgba(198,242,78,.04));
-            box-shadow:inset 0 0 0 2px var(--lime)}
-  .rank{font-weight:800;font-size:1.7vw;color:var(--muted);text-align:center}
-  .row.lead .rank{color:var(--lime)}
+       background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:0 1.2vw;margin-bottom:.8vh;flex:1 1 0;min-height:0;backdrop-filter:blur(2px)}
+  .row.lead{background:linear-gradient(90deg,rgba(242,200,90,.26),rgba(242,200,90,.06));
+            border-color:var(--gold);box-shadow:0 0 16px rgba(242,200,90,.3),inset 0 0 0 1px var(--gold)}
+  .rank{font-weight:800;font-size:2.1vh;color:var(--muted);text-align:center}
+  .row.lead .rank{color:var(--gold)}
   .nm{display:flex;flex-direction:column;overflow:hidden}
-  .nm .name{font-weight:700;font-size:1.7vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .nm .crt{font-size:.95vw;color:var(--muted);letter-spacing:.03em}
+  .nm .name{font-weight:700;font-size:2.4vh;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--cream)}
+  .nm .crt{font-size:1.3vh;color:var(--muted);letter-spacing:.03em}
   .pts{display:flex;align-items:baseline;gap:.45vw;justify-self:end}
-  .pts .n{font-weight:800;font-size:2.0vw;color:var(--lime);font-variant-numeric:tabular-nums}
-  .pts .l{font-size:.9vw;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
-  footer{flex:0 0 auto;margin-top:1.2vh;display:flex;justify-content:space-between;color:var(--muted);font-size:1.0vw}
+  .pts .n{font-weight:800;font-size:2.9vh;color:var(--gold);font-variant-numeric:tabular-nums;text-shadow:0 0 10px rgba(242,200,90,.3)}
+  .pts .l{font-size:1.2vh;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  footer{flex:0 0 auto;margin-top:1.0vh;display:flex;justify-content:space-between;align-items:center;color:var(--muted);font-size:1.4vh}
+  .by{display:flex;align-items:center;gap:.6vw}
+  .by img{height:3.2vh;border-radius:7px}
   .medal{display:inline-block;width:1.9vw;text-align:center}
-  .empty{color:var(--muted);font-size:1.4vw;padding:4vh}
+  .empty{color:var(--cream);font-size:2.4vh;padding:4vh}
 </style>
 </head>
 <body>
+  <div id="snow"></div>
+  <div class="lights" id="lights"></div>
   <div class="wrap">
     <header>
-      <div class="brand">
-        <span class="club">Brentwood Padel</span>
+      <img class="blogo" alt="Brentwood Padel Club" src="logo-bpc/image.png" />
+      <div class="titlewrap">
+        <div class="title" id="title">Christmas Tournament</div>
+        <div class="sub">League table &middot; ranked by total games won</div>
       </div>
       <div class="status">
-        <span id="updated"></span>
-        <span class="live"><span class="dot"></span> LIVE</span>
+        <div class="statcol">
+          <span class="live"><span class="dot"></span> LIVE</span>
+          <span class="upd" id="updated"></span>
+        </div>
+        <img class="plogo" alt="Padeja" src="logo-padeja/image.png" />
       </div>
     </header>
-    <h1 id="title">Saturday 1pm <span class="accent">· Advanced League</span></h1>
-    <div class="board" id="board"><div class="empty">Loading…</div></div>
+    <div class="board" id="board"><div class="empty">Loading&hellip;</div></div>
     <footer>
-      <span>League table — ranked by total games won</span>
+      <span class="by">Powered by <img alt="Padeja" src="logo-padeja/image.png" /> Padeja</span>
       <span id="rounds"></span>
     </footer>
   </div>
 
 <script>
-const SB_URL = "https://odrckirnjavfptlfygbo.supabase.co";
-const SB_KEY = "sb_publishable_qDl3zvgMnbZQRg3o1RejKg_diGS8Y3C";
-const params = new URLSearchParams(location.search);
-const EVENT = params.get("event") || "sat-1pm-advanced";
-const TITLES = {
-  "sat-1pm-advanced": {main:"Saturday 1pm", sub:"Advanced League"},
-};
+var SB_URL = "https://odrckirnjavfptlfygbo.supabase.co";
+var SB_KEY = "sb_publishable_qDl3zvgMnbZQRg3o1RejKg_diGS8Y3C";
+var H = {apikey:SB_KEY, Authorization:"Bearer "+SB_KEY};
+var params = new URLSearchParams(location.search);
+var EVENT = params.get("event") || "sat-1pm-advanced";
+
+// christmas lights
 (function(){
-  const t = TITLES[EVENT];
-  if (t) document.getElementById("title").innerHTML = t.main + ' <span class="accent">· ' + t.sub + '</span>';
-  else document.title = "Brentwood Padel — League";
+  var cols=["#ff4d4d","#ffd34d","#4dff79","#4db5ff","#ff7ad6"];
+  var L=document.getElementById("lights"); var n=26;
+  for(var i=0;i<n;i++){
+    var b=document.createElement("div"); b.className="bulb";
+    var c=cols[i%cols.length];
+    b.style.background="radial-gradient(circle at 35% 30%, #fff8, "+c+" 60%)";
+    b.style.boxShadow="0 0 8px "+c+", 0 0 14px "+c;
+    b.style.animationDelay=(-(i*0.18))+"s";
+    L.appendChild(b);
+  }
+})();
+// snow
+(function(){
+  var n=34, c=document.getElementById("snow");
+  for(var i=0;i<n;i++){
+    var s=document.createElement("div"); s.className="flake";
+    s.style.left=(Math.random()*100)+"vw";
+    s.style.fontSize=(Math.random()*1.1+0.5)+"vw";
+    s.style.animationDuration=(Math.random()*8+7)+"s";
+    s.style.animationDelay=(-Math.random()*15)+"s";
+    s.style.opacity=(Math.random()*0.5+0.35);
+    s.textContent="❄";
+    c.appendChild(s);
+  }
 })();
 
-function total(rounds){
-  let s=0; if(rounds && typeof rounds==="object") for(const k in rounds){ const v=Number(rounds[k]); if(!isNaN(v)) s+=v; } return s;
-}
-function maxRound(players){
-  let m=0; players.forEach(p=>{ if(p.rounds) for(const k in p.rounds){ const n=parseInt(k,10); if(n>m) m=n; } }); return m;
-}
+function total(rounds){var s=0; if(rounds && typeof rounds==="object"){for(var k in rounds){var v=Number(rounds[k]); if(!isNaN(v)) s+=v;}} return s;}
+function maxRound(players){var m=0; players.forEach(function(p){ if(p.rounds){for(var k in p.rounds){var n=parseInt(k,10); if(n>m) m=n;}}}); return m;}
 function medal(rank){ return rank===1?"🥇":rank===2?"🥈":rank===3?"🥉":""; }
 
 function rankRows(players){
-  const list = players.map(p=>({name:p.name, court:p.court, pts:total(p.rounds)}));
-  list.sort((a,b)=> b.pts-a.pts || a.name.localeCompare(b.name));
-  const started = list.some(r=>r.pts>0);
+  var list = players.map(function(p){return {name:p.name, court:p.court, pts:total(p.rounds)};});
+  list.sort(function(a,b){ return b.pts-a.pts || a.name.localeCompare(b.name); });
+  var started = list.some(function(r){return r.pts>0;});
   if(started){
-    let rank=0, prev=null, seen=0;
-    list.forEach(r=>{ seen++; if(prev===null||r.pts<prev){ rank=seen; prev=r.pts; } r.rank=rank; r.started=true; });
+    var rank=0, prev=null, seen=0;
+    list.forEach(function(r){ seen++; if(prev===null||r.pts<prev){ rank=seen; prev=r.pts; } r.rank=rank; r.started=true; });
   } else {
-    list.forEach((r,i)=>{ r.rank=i+1; r.started=false; });
+    list.forEach(function(r,i){ r.rank=i+1; r.started=false; });
   }
   return list;
 }
-
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];}); }
 function rowHTML(r){
-  const showMedal = r.started && r.rank<=3;
-  const lead = (r.started && r.rank===1) ? " lead" : "";
-  const m = showMedal ? medal(r.rank) : "";
-  const rankCell = m ? '<span class="medal">'+m+'</span>' : r.rank;
+  var showMedal = r.started && r.rank<=3;
+  var lead = (r.started && r.rank===1) ? " lead" : "";
+  var m = showMedal ? medal(r.rank) : "";
+  var rankCell = m ? '<span class="medal">'+m+'</span>' : r.rank;
   return '<div class="row'+lead+'">'+
     '<div class="rank">'+rankCell+'</div>'+
     '<div class="nm"><span class="name">'+escapeHtml(r.name)+'</span>'+
@@ -115,36 +159,45 @@ function rowHTML(r){
     '<div class="pts"><span class="n">'+r.pts+'</span><span class="l">won</span></div>'+
   '</div>';
 }
-function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 
-async function load(){
-  try{
-    const r = await fetch(SB_URL+"/rest/v1/bpc_tourney_players?select=name,court,position,rounds&event_key=eq."+encodeURIComponent(EVENT),
-      {headers:{apikey:SB_KEY, Authorization:"Bearer "+SB_KEY}});
-    const players = await r.json();
-    const board = document.getElementById("board");
+function loadTitle(){
+  fetch(SB_URL+"/rest/v1/bpc_tourney_events?select=title&event_key=eq."+encodeURIComponent(EVENT),{headers:H})
+    .then(function(r){return r.json();})
+    .then(function(d){
+      if(Array.isArray(d) && d[0] && d[0].title){
+        document.getElementById("title").textContent = d[0].title;
+        document.title = d[0].title + " — Brentwood Padel";
+      }
+    }).catch(function(){});
+}
+
+function load(){
+  fetch(SB_URL+"/rest/v1/bpc_tourney_players?select=name,court,position,rounds&event_key=eq."+encodeURIComponent(EVENT),{headers:H})
+  .then(function(r){return r.json();})
+  .then(function(players){
+    var board = document.getElementById("board");
     if(!Array.isArray(players) || players.length===0){ board.className="board"; board.innerHTML='<div class="empty">No players yet.</div>'; return; }
-    const ranked = rankRows(players);
-    const two = ranked.length > 14;
+    var ranked = rankRows(players);
+    var two = ranked.length > 14;
     board.className = "board" + (two ? " two" : "");
     if(two){
-      const mid = Math.ceil(ranked.length/2);
+      var mid = Math.ceil(ranked.length/2);
       board.innerHTML =
         '<div class="col">'+ranked.slice(0,mid).map(rowHTML).join("")+'</div>'+
         '<div class="col">'+ranked.slice(mid).map(rowHTML).join("")+'</div>';
     } else {
       board.innerHTML = '<div class="col">'+ranked.map(rowHTML).join("")+'</div>';
     }
-    const mr = maxRound(players);
+    var mr = maxRound(players);
     document.getElementById("rounds").textContent = mr>0 ? (mr+" round"+(mr>1?"s":"")+" played") : "Not started";
-    const now = new Date();
+    var now = new Date();
     document.getElementById("updated").textContent = "Updated "+now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
-  }catch(e){
-    document.getElementById("board").innerHTML='<div class="empty">Connection problem — retrying…</div>';
-  }
+  })
+  .catch(function(){ document.getElementById("board").innerHTML='<div class="empty">Connection problem &mdash; retrying&hellip;</div>'; });
 }
-load();
+loadTitle(); load();
 setInterval(load, 5000);
+setInterval(loadTitle, 30000);
 </script>
 </body>
 </html>
