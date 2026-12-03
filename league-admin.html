@@ -5,19 +5,27 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>League — Score Entry</title>
 <style>
-  :root{--navy:#0B1C33;--navy2:#132b49;--lime:#C6F24E;--ink:#eaf1fb;--muted:#8ba0bd;--line:#20405f;--bad:#ff6b6b}
+  :root{--navy:#0B1C33;--navy2:#132b49;--lime:#C6F24E;--gold:#F2C85A;--ink:#eaf1fb;--muted:#8ba0bd;--line:#20405f;--bad:#ff6b6b;--red:#7a1420}
   *{box-sizing:border-box;margin:0;padding:0}
-  body{background:var(--navy);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;padding:16px;-webkit-text-size-adjust:100%}
-  .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:14px}
-  .top h1{font-size:19px;font-weight:800}
-  .top h1 .ad{color:var(--lime);letter-spacing:.06em}
+  body{background:var(--navy);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;padding:0 16px 16px;-webkit-text-size-adjust:100%}
+  .strip{height:6px;margin:0 -16px 14px;background:repeating-linear-gradient(90deg,#ff4d4d 0 24px,#ffd34d 24px 48px,#4dff79 48px 72px,#4db5ff 72px 96px)}
+  .top{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin-bottom:12px}
+  .brandrow{display:flex;align-items:center;gap:12px;width:100%}
+  .brandrow img.b{height:34px;background:#FFF7E8;border-radius:8px;padding:4px 9px}
+  .brandrow img.p{height:34px;border-radius:7px;margin-left:auto}
+  .titlebox{display:flex;flex-direction:column;gap:3px;flex:1 1 260px}
+  .titlebox label{font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+  #evttitle{background:#0e2338;border:1px solid var(--line);color:var(--gold);font:inherit;font-weight:800;font-size:18px;padding:8px 10px;border-radius:9px;width:100%;max-width:520px}
+  #evttitle:focus{outline:0;border-color:var(--gold)}
   .sub{color:var(--muted);font-size:13px;width:100%}
   .btns{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
   button,.lnk{font:inherit;cursor:pointer;border:0;border-radius:9px;padding:9px 13px;font-weight:700}
   .primary{background:var(--lime);color:var(--navy)}
   .ghost{background:var(--navy2);color:var(--ink);border:1px solid var(--line)}
-  .lnk{background:var(--navy2);color:var(--lime);text-decoration:none;border:1px solid var(--line);display:inline-flex;align-items:center}
-  .wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:78vh}
+  .danger{background:transparent;color:#ff9b9b;border:1px solid #5a2330}
+  .danger:hover{background:#3a1420}
+  .lnk{background:var(--navy2);color:var(--gold);text-decoration:none;border:1px solid var(--line);display:inline-flex;align-items:center}
+  .wrap{overflow:auto;border:1px solid var(--line);border-radius:12px;max-height:72vh}
   table{border-collapse:collapse;width:100%;min-width:560px}
   th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:center;white-space:nowrap}
   thead th{position:sticky;top:0;background:#0e2338;z-index:3;font-size:12px;letter-spacing:.04em;color:var(--muted);text-transform:uppercase}
@@ -27,11 +35,11 @@
   tr:nth-child(even) td.player{background:#0d2137}
   .nameinput{background:transparent;border:1px solid transparent;color:var(--ink);font:inherit;font-weight:700;width:150px;padding:6px 8px;border-radius:7px}
   .nameinput:hover{border-color:var(--line)}
-  .nameinput:focus{outline:0;border-color:var(--lime);background:#0e2338}
+  .nameinput:focus{outline:0;border-color:var(--gold);background:#0e2338}
   .court{width:46px;background:#0e2338;border:1px solid var(--line);color:var(--muted);font:inherit;text-align:center;padding:6px 4px;border-radius:7px}
   .sc{width:52px;background:#0e2338;border:1px solid var(--line);color:var(--ink);font:inherit;font-weight:700;text-align:center;padding:8px 4px;border-radius:7px;font-size:16px}
-  .sc:focus{outline:0;border-color:var(--lime)}
-  .total{font-weight:800;color:var(--lime);font-size:17px;font-variant-numeric:tabular-nums}
+  .sc:focus{outline:0;border-color:var(--gold)}
+  .total{font-weight:800;color:var(--gold);font-size:17px;font-variant-numeric:tabular-nums}
   .rm{background:transparent;color:var(--muted);border:0;font-size:17px;padding:4px 8px}
   .rm:hover{color:var(--bad)}
   .toast{position:fixed;bottom:16px;left:50%;transform:translateX(-50%);background:var(--lime);color:var(--navy);font-weight:800;padding:10px 18px;border-radius:999px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:9}
@@ -44,15 +52,22 @@
 </style>
 </head>
 <body>
+  <div class="strip"></div>
   <div class="top">
-    <div>
-      <h1>Score entry — <span class="ad" id="evttitle">Saturday 1pm Advanced</span></h1>
-      <div class="sub">Enter each player's games won per round. The TV league table updates automatically.</div>
+    <div class="brandrow">
+      <img class="b" alt="Brentwood Padel Club" src="logo-bpc/image.png" />
+      <img class="p" alt="Padeja" src="logo-padeja/image.png" />
     </div>
+    <div class="titlebox">
+      <label for="evttitle">League title (shows on the TV display)</label>
+      <input id="evttitle" placeholder="Event title&hellip;" />
+    </div>
+    <div class="sub">Enter each player's games won per round. The TV league table updates automatically.</div>
     <div class="btns">
       <button class="primary" id="addRound">+ Add round</button>
       <button class="ghost" id="refresh">Refresh</button>
-      <a class="lnk" id="tvlink" target="_blank" rel="noopener">Open TV display ↗</a>
+      <button class="danger" id="resetScores">Reset scores</button>
+      <a class="lnk" id="tvlink" target="_blank" rel="noopener">Open TV display &#8599;</a>
     </div>
   </div>
 
@@ -61,53 +76,51 @@
   </div>
 
   <div class="addrow">
-    <input class="pname" id="newName" placeholder="Add player name…" />
+    <input class="pname" id="newName" placeholder="Add player name&hellip;" />
     <input class="pcourt" id="newCourt" placeholder="Court" inputmode="numeric" />
     <button class="ghost" id="addPlayer">+ Add player</button>
   </div>
-  <div class="hint">Tip: click a name to edit it (for drop-outs / substitutes). Scores save as you type. Add as many rounds as you need.</div>
+  <div class="hint">Tip: click a name to edit it (for drop-outs / substitutes). Scores save as you type. Edit the title at the top to rename the league &mdash; e.g. for the next tournament, rename it, swap the players, and hit Reset scores.</div>
 
   <div class="toast" id="toast"></div>
 
 <script>
-const SB_URL="https://odrckirnjavfptlfygbo.supabase.co";
-const SB_KEY="sb_publishable_qDl3zvgMnbZQRg3o1RejKg_diGS8Y3C";
-const H={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};
-const params=new URLSearchParams(location.search);
-const EVENT=params.get("event")||"sat-1pm-advanced";
-const TITLES={"sat-1pm-advanced":"Saturday 1pm Advanced"};
-document.getElementById("evttitle").textContent=TITLES[EVENT]||EVENT;
+var SB_URL="https://odrckirnjavfptlfygbo.supabase.co";
+var SB_KEY="sb_publishable_qDl3zvgMnbZQRg3o1RejKg_diGS8Y3C";
+var H={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY,"Content-Type":"application/json"};
+var params=new URLSearchParams(location.search);
+var EVENT=params.get("event")||"sat-1pm-advanced";
 document.getElementById("tvlink").href="league.html?event="+encodeURIComponent(EVENT);
 
-let players=[];
-let roundsCount=1;
+var players=[];
+var roundsCount=1;
 
 function lsKey(){return "tourney_rounds_"+EVENT;}
-function loadStoredRounds(){ const v=parseInt(localStorage.getItem(lsKey())||"0",10); return isNaN(v)?0:v; }
+function loadStoredRounds(){ var v=parseInt(localStorage.getItem(lsKey())||"0",10); return isNaN(v)?0:v; }
 function saveStoredRounds(n){ try{localStorage.setItem(lsKey(),String(n));}catch(e){} }
 
-function total(r){let s=0;if(r)for(const k in r){const v=Number(r[k]);if(!isNaN(v))s+=v;}return s;}
-function dataMaxRound(){let m=0;players.forEach(p=>{if(p.rounds)for(const k in p.rounds){const n=parseInt(k,10);if(n>m)m=n;}});return m;}
-function esc(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
+function total(r){var s=0;if(r){for(var k in r){var v=Number(r[k]);if(!isNaN(v))s+=v;}}return s;}
+function dataMaxRound(){var m=0;players.forEach(function(p){if(p.rounds){for(var k in p.rounds){var n=parseInt(k,10);if(n>m)m=n;}}});return m;}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
 
-let toastT;
-function toast(msg,bad){const t=document.getElementById("toast");t.textContent=msg;t.className="toast show"+(bad?" err":"");clearTimeout(toastT);toastT=setTimeout(()=>t.className="toast",1400);}
+var toastT;
+function toast(msg,bad){var t=document.getElementById("toast");t.textContent=msg;t.className="toast show"+(bad?" err":"");clearTimeout(toastT);toastT=setTimeout(function(){t.className="toast";},1400);}
 
 function render(){
   roundsCount=Math.max(1,dataMaxRound(),loadStoredRounds());
-  players.sort((a,b)=> (b.court||0)-(a.court||0) || (a.position||0)-(b.position||0) || a.name.localeCompare(b.name));
-  let head="<tr><th class='player'>Player</th><th>Court</th>";
-  for(let i=1;i<=roundsCount;i++) head+="<th>R"+i+"</th>";
+  players.sort(function(a,b){ return (b.court||0)-(a.court||0) || (a.position||0)-(b.position||0) || a.name.localeCompare(b.name); });
+  var head="<tr><th class='player'>Player</th><th>Court</th>";
+  for(var i=1;i<=roundsCount;i++) head+="<th>R"+i+"</th>";
   head+="<th>Total</th><th></th></tr>";
   document.querySelector("#tbl thead").innerHTML=head;
 
-  let body="";
-  players.forEach(p=>{
+  var body="";
+  players.forEach(function(p){
     body+="<tr data-id='"+p.id+"'>";
     body+="<td class='player'><input class='nameinput' value='"+esc(p.name)+"' data-id='"+p.id+"' /></td>";
     body+="<td><input class='court' value='"+(p.court==null?"":p.court)+"' inputmode='numeric' data-id='"+p.id+"' /></td>";
-    for(let i=1;i<=roundsCount;i++){
-      const v=(p.rounds&&p.rounds[i]!=null)?p.rounds[i]:"";
+    for(var i=1;i<=roundsCount;i++){
+      var v=(p.rounds&&p.rounds[i]!=null)?p.rounds[i]:"";
       body+="<td><input class='sc' inputmode='numeric' value='"+v+"' data-id='"+p.id+"' data-round='"+i+"' /></td>";
     }
     body+="<td class='total' id='tot-"+p.id+"'>"+total(p.rounds)+"</td>";
@@ -117,77 +130,96 @@ function render(){
   document.querySelector("#tbl tbody").innerHTML=body;
 }
 
-function recalc(id){const p=players.find(x=>x.id==id);if(p)document.getElementById("tot-"+id).textContent=total(p.rounds);}
+function recalc(id){var p=players.find(function(x){return x.id==id;});if(p)document.getElementById("tot-"+id).textContent=total(p.rounds);}
 
-async function patch(id,payload){
-  const r=await fetch(SB_URL+"/rest/v1/bpc_tourney_players?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(Object.assign({updated_at:new Date().toISOString()},payload))});
-  if(!r.ok) throw new Error("save failed");
+function patch(id,payload){
+  return fetch(SB_URL+"/rest/v1/bpc_tourney_players?id=eq."+id,{method:"PATCH",headers:H,body:JSON.stringify(Object.assign({updated_at:new Date().toISOString()},payload))})
+    .then(function(r){ if(!r.ok) throw new Error("save failed"); });
 }
 
-document.addEventListener("input",async(e)=>{
-  const t=e.target;
+document.addEventListener("input",function(e){
+  var t=e.target;
   if(t.classList.contains("sc")){
-    const id=t.dataset.id, rd=t.dataset.round, p=players.find(x=>x.id==id);
+    var id=t.dataset.id, rd=t.dataset.round, p=players.find(function(x){return x.id==id;});
     if(!p)return; if(!p.rounds)p.rounds={};
-    const val=t.value.trim();
-    if(val==="") delete p.rounds[rd]; else { const n=parseInt(val,10); if(isNaN(n)||n<0){t.value="";return;} p.rounds[rd]=n; }
+    var val=t.value.trim();
+    if(val==="") delete p.rounds[rd]; else { var n=parseInt(val,10); if(isNaN(n)||n<0){t.value="";return;} p.rounds[rd]=n; }
     recalc(id);
-    try{await patch(id,{rounds:p.rounds});toast("Saved");}catch(err){toast("Save failed — check connection",true);}
+    patch(id,{rounds:p.rounds}).then(function(){toast("Saved");}).catch(function(){toast("Save failed — check connection",true);});
   }
 });
-document.addEventListener("change",async(e)=>{
-  const t=e.target;
+document.addEventListener("change",function(e){
+  var t=e.target;
   if(t.classList.contains("nameinput")){
-    const id=t.dataset.id,p=players.find(x=>x.id==id);const nm=t.value.trim();
+    var id=t.dataset.id,p=players.find(function(x){return x.id==id;});var nm=t.value.trim();
     if(!nm){t.value=p.name;return;} p.name=nm;
-    try{await patch(id,{name:nm});toast("Name updated");}catch(err){toast("Save failed",true);}
+    patch(id,{name:nm}).then(function(){toast("Name updated");}).catch(function(){toast("Save failed",true);});
   }
   if(t.classList.contains("court")){
-    const id=t.dataset.id,p=players.find(x=>x.id==id);const c=t.value.trim()===""?null:parseInt(t.value,10);
+    var id=t.dataset.id,p=players.find(function(x){return x.id==id;});var c=t.value.trim()===""?null:parseInt(t.value,10);
     p.court=c;
-    try{await patch(id,{court:c});toast("Saved");}catch(err){toast("Save failed",true);}
+    patch(id,{court:c}).then(function(){toast("Saved");}).catch(function(){toast("Save failed",true);});
   }
 });
-document.addEventListener("click",async(e)=>{
+document.addEventListener("click",function(e){
   if(e.target.classList.contains("rm")){
-    const id=e.target.dataset.id,p=players.find(x=>x.id==id);
+    var id=e.target.dataset.id,p=players.find(function(x){return x.id==id;});
     if(!confirm("Remove "+(p?p.name:"this player")+" from the league?"))return;
-    try{
-      const r=await fetch(SB_URL+"/rest/v1/bpc_tourney_players?id=eq."+id,{method:"DELETE",headers:H});
+    fetch(SB_URL+"/rest/v1/bpc_tourney_players?id=eq."+id,{method:"DELETE",headers:H}).then(function(r){
       if(!r.ok)throw new Error();
-      players=players.filter(x=>x.id!=id);render();toast("Player removed");
-    }catch(err){toast("Could not remove",true);}
+      players=players.filter(function(x){return x.id!=id;});render();toast("Player removed");
+    }).catch(function(){toast("Could not remove",true);});
   }
 });
 
-document.getElementById("addRound").onclick=()=>{ roundsCount=Math.max(roundsCount,dataMaxRound())+1; saveStoredRounds(roundsCount); render(); toast("Round "+roundsCount+" added"); };
+document.getElementById("addRound").onclick=function(){ roundsCount=Math.max(roundsCount,dataMaxRound())+1; saveStoredRounds(roundsCount); render(); toast("Round "+roundsCount+" added"); };
 
-document.getElementById("addPlayer").onclick=async()=>{
-  const nm=document.getElementById("newName").value.trim();
-  const ct=document.getElementById("newCourt").value.trim();
+document.getElementById("resetScores").onclick=function(){
+  if(!confirm("Reset ALL scores to 0 for this league? (Players and names stay; only scores are cleared.)"))return;
+  fetch(SB_URL+"/rest/v1/bpc_tourney_players?event_key=eq."+encodeURIComponent(EVENT),{method:"PATCH",headers:Object.assign({Prefer:"return=minimal"},H),body:JSON.stringify({rounds:{},updated_at:new Date().toISOString()})})
+    .then(function(r){ if(!r.ok)throw new Error(); saveStoredRounds(1); players.forEach(function(p){p.rounds={};}); roundsCount=1; render(); toast("Scores reset"); })
+    .catch(function(){toast("Reset failed",true);});
+};
+
+document.getElementById("addPlayer").onclick=function(){
+  var nm=document.getElementById("newName").value.trim();
+  var ct=document.getElementById("newCourt").value.trim();
   if(!nm){toast("Enter a name first",true);return;}
-  const court=ct===""?null:parseInt(ct,10);
-  const pos=players.filter(p=>p.court===court).length+1;
-  try{
-    const r=await fetch(SB_URL+"/rest/v1/bpc_tourney_players",{method:"POST",headers:Object.assign({Prefer:"return=representation"},H),
-      body:JSON.stringify({event_key:EVENT,name:nm,court:court,position:pos,rounds:{}})});
-    const j=await r.json(); if(!r.ok)throw new Error();
-    players.push(j[0]); render();
+  var court=ct===""?null:parseInt(ct,10);
+  var pos=players.filter(function(p){return p.court===court;}).length+1;
+  fetch(SB_URL+"/rest/v1/bpc_tourney_players",{method:"POST",headers:Object.assign({Prefer:"return=representation"},H),
+    body:JSON.stringify({event_key:EVENT,name:nm,court:court,position:pos,rounds:{}})})
+  .then(function(r){ return r.json().then(function(j){ if(!r.ok)throw new Error(); players.push(j[0]); render();
     document.getElementById("newName").value="";document.getElementById("newCourt").value="";
-    toast("Player added");
-  }catch(err){toast("Could not add player",true);}
+    toast("Player added"); }); })
+  .catch(function(){toast("Could not add player",true);});
 };
 
 document.getElementById("refresh").onclick=load;
 
-async function load(){
-  try{
-    const r=await fetch(SB_URL+"/rest/v1/bpc_tourney_players?select=id,name,court,position,rounds&event_key=eq."+encodeURIComponent(EVENT),{headers:H});
-    players=await r.json(); if(!Array.isArray(players))players=[];
-    render();
-  }catch(e){toast("Could not load players",true);}
+var titleEl=document.getElementById("evttitle");
+function loadTitle(){
+  fetch(SB_URL+"/rest/v1/bpc_tourney_events?select=title&event_key=eq."+encodeURIComponent(EVENT),{headers:H})
+   .then(function(r){return r.json();})
+   .then(function(d){ if(Array.isArray(d)&&d[0]&&d[0].title!=null) titleEl.value=d[0].title; })
+   .catch(function(){});
 }
-load();
+function saveTitle(){
+  var t=titleEl.value.trim();
+  fetch(SB_URL+"/rest/v1/bpc_tourney_events",{method:"POST",headers:Object.assign({Prefer:"resolution=merge-duplicates,return=minimal"},H),
+    body:JSON.stringify({event_key:EVENT,title:t,updated_at:new Date().toISOString()})})
+   .then(function(r){ if(!r.ok)throw new Error(); toast("Title saved"); })
+   .catch(function(){toast("Title save failed",true);});
+}
+titleEl.addEventListener("change",saveTitle);
+
+function load(){
+  fetch(SB_URL+"/rest/v1/bpc_tourney_players?select=id,name,court,position,rounds&event_key=eq."+encodeURIComponent(EVENT),{headers:H})
+  .then(function(r){return r.json();})
+  .then(function(d){ players=Array.isArray(d)?d:[]; render(); })
+  .catch(function(){toast("Could not load players",true);});
+}
+loadTitle(); load();
 </script>
 </body>
 </html>
