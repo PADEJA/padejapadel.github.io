@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brentwood Padel — Live League</title>
+<style>
+  :root{
+    --navy:#0B1C33; --navy2:#122743; --lime:#C6F24E; --ink:#Eaf1fb;
+    --muted:#8ba0bd; --line:#1e3350; --gold:#F2C84E;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%}
+  body{
+    background:var(--navy); color:var(--ink);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,Helvetica,Arial,sans-serif;
+    overflow:hidden;
+  }
+  .wrap{height:100vh;display:flex;flex-direction:column;padding:2.2vh 2.4vw}
+  header{display:flex;align-items:center;justify-content:space-between;flex:0 0 auto;margin-bottom:1.6vh}
+  .brand{display:flex;align-items:baseline;gap:.7vw}
+  .brand .club{font-weight:800;letter-spacing:.14em;font-size:1.5vw;color:var(--lime);text-transform:uppercase}
+  .brand .evt{font-weight:700;font-size:1.5vw;color:var(--ink)}
+  .brand .evt small{color:var(--muted);font-weight:600}
+  .status{display:flex;align-items:center;gap:.9vw;font-size:1.0vw;color:var(--muted)}
+  .live{display:inline-flex;align-items:center;gap:.5vw;color:var(--navy);background:var(--lime);
+        font-weight:800;letter-spacing:.08em;padding:.5vh 1.0vw;border-radius:999px;font-size:1.0vw}
+  .live .dot{width:.8vw;height:.8vw;border-radius:50%;background:var(--navy);animation:blink 1.4s infinite}
+  @keyframes blink{0%,100%{opacity:1}50%{opacity:.25}}
+  h1{font-size:2.3vw;font-weight:800;margin-bottom:1.4vh;letter-spacing:.01em}
+  h1 .accent{color:var(--lime)}
+  .board{flex:1 1 auto;display:grid;grid-template-columns:1fr;gap:0 2.4vw;min-height:0}
+  .board.two{grid-template-columns:1fr 1fr}
+  .col{display:flex;flex-direction:column;min-height:0}
+  .row{display:grid;grid-template-columns:3.4vw 1fr auto;align-items:center;gap:1vw;
+       background:var(--navy2);border-radius:12px;padding:0 1.2vw;margin-bottom:.9vh;flex:1 1 0;min-height:0}
+  .row.lead{background:linear-gradient(90deg,rgba(198,242,78,.16),rgba(198,242,78,.04));
+            box-shadow:inset 0 0 0 2px var(--lime)}
+  .rank{font-weight:800;font-size:1.7vw;color:var(--muted);text-align:center}
+  .row.lead .rank{color:var(--lime)}
+  .nm{display:flex;flex-direction:column;overflow:hidden}
+  .nm .name{font-weight:700;font-size:1.7vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .nm .crt{font-size:.95vw;color:var(--muted);letter-spacing:.03em}
+  .pts{display:flex;align-items:baseline;gap:.45vw;justify-self:end}
+  .pts .n{font-weight:800;font-size:2.0vw;color:var(--lime);font-variant-numeric:tabular-nums}
+  .pts .l{font-size:.9vw;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+  footer{flex:0 0 auto;margin-top:1.2vh;display:flex;justify-content:space-between;color:var(--muted);font-size:1.0vw}
+  .medal{display:inline-block;width:1.9vw;text-align:center}
+  .empty{color:var(--muted);font-size:1.4vw;padding:4vh}
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="brand">
+        <span class="club">Brentwood Padel</span>
+      </div>
+      <div class="status">
+        <span id="updated"></span>
+        <span class="live"><span class="dot"></span> LIVE</span>
+      </div>
+    </header>
+    <h1 id="title">Saturday 1pm <span class="accent">· Advanced League</span></h1>
+    <div class="board" id="board"><div class="empty">Loading…</div></div>
+    <footer>
+      <span>League table — ranked by total games won</span>
+      <span id="rounds"></span>
+    </footer>
+  </div>
+
+<script>
+const SB_URL = "https://odrckirnjavfptlfygbo.supabase.co";
+const SB_KEY = "sb_publishable_qDl3zvgMnbZQRg3o1RejKg_diGS8Y3C";
+const params = new URLSearchParams(location.search);
+const EVENT = params.get("event") || "sat-1pm-advanced";
+const TITLES = {
+  "sat-1pm-advanced": {main:"Saturday 1pm", sub:"Advanced League"},
+};
+(function(){
+  const t = TITLES[EVENT];
+  if (t) document.getElementById("title").innerHTML = t.main + ' <span class="accent">· ' + t.sub + '</span>';
+  else document.title = "Brentwood Padel — League";
+})();
+
+function total(rounds){
+  let s=0; if(rounds && typeof rounds==="object") for(const k in rounds){ const v=Number(rounds[k]); if(!isNaN(v)) s+=v; } return s;
+}
+function maxRound(players){
+  let m=0; players.forEach(p=>{ if(p.rounds) for(const k in p.rounds){ const n=parseInt(k,10); if(n>m) m=n; } }); return m;
+}
+function medal(rank){ return rank===1?"🥇":rank===2?"🥈":rank===3?"🥉":""; }
+
+function rankRows(players){
+  const list = players.map(p=>({name:p.name, court:p.court, pts:total(p.rounds)}));
+  list.sort((a,b)=> b.pts-a.pts || a.name.localeCompare(b.name));
+  const started = list.some(r=>r.pts>0);
+  if(started){
+    let rank=0, prev=null, seen=0;
+    list.forEach(r=>{ seen++; if(prev===null||r.pts<prev){ rank=seen; prev=r.pts; } r.rank=rank; r.started=true; });
+  } else {
+    list.forEach((r,i)=>{ r.rank=i+1; r.started=false; });
+  }
+  return list;
+}
+
+function rowHTML(r){
+  const showMedal = r.started && r.rank<=3;
+  const lead = (r.started && r.rank===1) ? " lead" : "";
+  const m = showMedal ? medal(r.rank) : "";
+  const rankCell = m ? '<span class="medal">'+m+'</span>' : r.rank;
+  return '<div class="row'+lead+'">'+
+    '<div class="rank">'+rankCell+'</div>'+
+    '<div class="nm"><span class="name">'+escapeHtml(r.name)+'</span>'+
+      (r.court!=null?'<span class="crt">Court '+r.court+'</span>':'')+'</div>'+
+    '<div class="pts"><span class="n">'+r.pts+'</span><span class="l">won</span></div>'+
+  '</div>';
+}
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+
+async function load(){
+  try{
+    const r = await fetch(SB_URL+"/rest/v1/bpc_tourney_players?select=name,court,position,rounds&event_key=eq."+encodeURIComponent(EVENT),
+      {headers:{apikey:SB_KEY, Authorization:"Bearer "+SB_KEY}});
+    const players = await r.json();
+    const board = document.getElementById("board");
+    if(!Array.isArray(players) || players.length===0){ board.className="board"; board.innerHTML='<div class="empty">No players yet.</div>'; return; }
+    const ranked = rankRows(players);
+    const two = ranked.length > 14;
+    board.className = "board" + (two ? " two" : "");
+    if(two){
+      const mid = Math.ceil(ranked.length/2);
+      board.innerHTML =
+        '<div class="col">'+ranked.slice(0,mid).map(rowHTML).join("")+'</div>'+
+        '<div class="col">'+ranked.slice(mid).map(rowHTML).join("")+'</div>';
+    } else {
+      board.innerHTML = '<div class="col">'+ranked.map(rowHTML).join("")+'</div>';
+    }
+    const mr = maxRound(players);
+    document.getElementById("rounds").textContent = mr>0 ? (mr+" round"+(mr>1?"s":"")+" played") : "Not started";
+    const now = new Date();
+    document.getElementById("updated").textContent = "Updated "+now.toLocaleTimeString([], {hour:"2-digit",minute:"2-digit"});
+  }catch(e){
+    document.getElementById("board").innerHTML='<div class="empty">Connection problem — retrying…</div>';
+  }
+}
+load();
+setInterval(load, 5000);
+</script>
+</body>
+</html>
