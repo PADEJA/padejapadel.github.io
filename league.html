@@ -68,6 +68,36 @@
   .by img{height:3.2vh;border-radius:7px}
   .medal{display:inline-block;width:1.9vw;text-align:center}
   .empty{color:var(--cream);font-size:2.4vh;padding:4vh}
+
+  /* ---- phones / small screens: scrollable single column ---- */
+  @media (max-width: 900px){
+    html,body{height:auto}
+    body{overflow-y:auto;overflow-x:hidden}
+    .lights{height:14px}
+    .bulb{width:9px;height:13px;margin-top:3px}
+    .bulb::before{width:3px;height:4px;top:-4px}
+    .wrap{height:auto;min-height:100svh;padding:22px 14px 28px}
+    header{flex-wrap:wrap;gap:10px;margin-bottom:12px}
+    .blogo{height:42px;padding:5px 8px;border-radius:9px}
+    .titlewrap{order:3;flex-basis:100%;text-align:center}
+    .title{font-size:26px;white-space:normal}
+    .sub{font-size:10px;letter-spacing:.14em;margin-top:4px}
+    .status{margin-left:auto}
+    .live{font-size:11px;padding:4px 9px}
+    .live .dot{width:7px;height:7px}
+    .upd{font-size:11px}
+    .plogo{height:40px;border-radius:9px}
+    .board,.board.two{grid-template-columns:1fr;gap:0}
+    .row{flex:0 0 auto;min-height:0;margin-bottom:8px;padding:10px 12px;grid-template-columns:30px 1fr auto;gap:10px}
+    .rank{font-size:16px}
+    .nm .name{font-size:17px}
+    .nm .crt{font-size:11px}
+    .pts .n{font-size:20px}
+    .pts .l{font-size:9px}
+    .medal{width:22px}
+    footer{flex-wrap:wrap;gap:6px;font-size:11px;margin-top:12px}
+    .by img{height:20px}
+  }
 </style>
 </head>
 <body>
