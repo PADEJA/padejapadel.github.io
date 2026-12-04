@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>GKR League Finals Day</title>
+<style>
+  :root{--navy:#0B1C33;--navy2:#13263f;--panel:#0e2338;--panel2:#102a46;--gold:#E8C56A;--gold2:#F2D58A;--ink:#eef3fa;--muted:#90a4c2;--winbg:#1b3357;--bad:#ff6b6b}
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:radial-gradient(1200px 600px at 80% -5%, #16304f 0%, rgba(22,48,79,0) 60%), var(--navy);color:var(--ink);font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;min-height:100vh;-webkit-text-size-adjust:100%}
+  .goldrule{height:4px;background:linear-gradient(90deg,var(--gold),var(--gold2))}
+  .head{padding:22px 24px 16px;display:flex;align-items:center;gap:18px;flex-wrap:wrap}
+  .emblem{width:70px;height:70px;border-radius:50%;border:3px solid var(--gold);display:flex;align-items:center;justify-content:center;flex:0 0 auto;background:#0c1f33;box-shadow:0 2px 10px rgba(0,0,0,.3)}
+  .emblem span{font-weight:900;color:var(--gold);font-size:22px;letter-spacing:.02em}
+  .htxt{display:flex;flex-direction:column;gap:3px}
+  .htxt .k{font-size:14px;letter-spacing:.3em;color:var(--gold);text-transform:uppercase;font-weight:800}
+  .htxt h1{font-size:42px;line-height:1.02;font-weight:900}
+  .htxt h1 .g{color:var(--gold)}
+  .htxt .when{color:var(--muted);font-size:15px;margin-top:4px;font-weight:600}
+  .wrap{padding:6px 18px 26px;max-width:1500px;margin:0 auto}
+  .league{margin-top:22px;background:linear-gradient(180deg,#0e2338,#0c1f33);border:1px solid rgba(33,64,97,.35);border-radius:16px;padding:16px 16px 20px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .lh{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+  .lh .tag{background:var(--gold);color:var(--navy);font-weight:900;font-size:15px;padding:3px 12px;border-radius:999px}
+  .lh .ls{color:var(--muted);font-size:14px;font-weight:600}
+  .champ{margin:2px 0 12px;display:inline-flex;align-items:center;gap:10px;background:linear-gradient(90deg,#273a1c,#1b3357);border:1px solid var(--gold);border-radius:12px;padding:8px 16px;font-weight:800;color:var(--gold2);font-size:17px}
+  .cols{display:flex;gap:14px;overflow-x:auto;padding-bottom:4px;align-items:stretch}
+  .col{display:flex;flex-direction:column;justify-content:space-around;gap:12px;min-width:230px;flex:1 1 230px}
+  .col.minorcol{flex:0 0 240px}
+  .colh{font-size:12px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800;text-align:center;margin-bottom:2px}
+  .mc{background:var(--panel2);border:1px solid #2a4a73;border-radius:12px;overflow:hidden}
+  .mc.minor{opacity:.92}
+  .mc .row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:11px 12px;font-weight:700;font-size:16px}
+  .mc .row + .row{border-top:1px solid #214061}
+  .mc .row .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mc .row .sc{min-width:30px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums;font-weight:800}
+  .mc .row.win{background:var(--winbg)}
+  .mc .row.win .nm{color:var(--gold2)}
+  .mc .row.win .sc{color:var(--gold2)}
+  .mc .row.win .nm::before{content:"🏆 ";margin-right:2px}
+  .tbc{color:#7f94b3;font-style:italic;font-weight:600}
+  .rrnote{margin-top:12px;color:var(--gold2);font-size:14px;font-weight:700;background:#16263f;border:1px dashed #3a5680;border-radius:10px;padding:10px 14px}
+  table.stand{border-collapse:collapse;margin-top:12px;min-width:320px}
+  table.stand th,table.stand td{padding:8px 14px;border-bottom:1px solid #214061;text-align:left;font-size:15px}
+  table.stand th{color:var(--muted);text-transform:uppercase;font-size:11px;letter-spacing:.08em}
+  table.stand td.n{text-align:center;font-weight:800;color:var(--gold2);width:40px}
+  .foot{margin-top:28px;border-top:1px solid rgba(33,64,97,.2);padding:18px 6px 4px;display:flex;align-items:center;justify-content:center;gap:16px;flex-wrap:wrap}
+  .foot .box{border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;align-items:center;gap:8px;min-width:160px}
+  .foot .box .cap{font-size:10px;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);font-weight:800}
+  .foot .box.light{background:#f4f6fa}
+  .foot .box.light .cap{color:#5b6b85}
+  .gkrbadge{background:#0a1627;border:2px solid var(--gold);border-radius:10px;padding:8px 18px;display:flex;flex-direction:column;align-items:center;line-height:1}
+  .gkrbadge .g1{font-weight:900;color:var(--gold);font-size:26px;letter-spacing:.08em}
+  .gkrbadge .g2{font-weight:800;color:var(--ink);font-size:11px;letter-spacing:.22em;margin-top:3px}
+  .foot img.bpc{height:34px}
+  .foot img.pad{height:28px}
+  @media (max-width:820px){.emblem{width:54px;height:54px}.emblem span{font-size:17px}.htxt h1{font-size:28px}.cols{flex-direction:column}.col,.col.minorcol{min-width:0;flex:1 1 auto}.mc .row{font-size:15px}}
+</style>
+</head>
+<body>
+<div class="goldrule"></div>
+<div class="head">
+  <div class="emblem"><span>EPA</span></div>
+  <div class="htxt">
+    <div class="k">Essex Padel Association</div>
+    <h1>GKR LEAGUE <span class="g">FINALS DAY</span></h1>
+    <div class="when">Sunday 6 December 2026&nbsp;&nbsp;&bull;&nbsp;&nbsp;Brentwood Padel Club</div>
+  </div>
+</div>
+<div class="wrap">
+<div id="stage"></div>
+<div class="foot">
+  <div class="box light"><span class="cap">League sponsor</span><div class="gkrbadge"><span class="g1">GKR</span><span class="g2">SCAFFOLDING</span></div></div>
+  <div class="box light"><span class="cap">Hosted by</span><img class="bpc" alt="Brentwood Padel Club" src="logo-bpc/image.png" /></div>
+  <div class="box light"><span class="cap">Powered by</span><img class="pad" alt="Padeja" src="logo-padeja/image.png" /></div>
+</div>
+</div>
+
+<script>
+var SB_URL="https://odrckirnjavfptlfygbo.supabase.co";
+var SB_KEY="sb_publishable_qDl3zvgMnbZQRg3o1RejKg_diGS8Y3C";
+var H={apikey:SB_KEY,Authorization:"Bearer "+SB_KEY};
+var TROPHY="🏆";
+var params=new URLSearchParams(location.search);
+var EVENT=params.get("event")||"gkr-finals";
+var LEAGUES=[
+ {id:"1",name:"League 1",sub:"Semi-finals, then the Final",rounds:[{h:"Semi-finals",keys:["L1-SF1","L1-SF2"]},{h:"Final",keys:["L1-F"]},{h:"3rd place play-off",keys:["L1-3P"],minor:true}],finalKey:"L1-F"},
+ {id:"2",name:"League 2",sub:"Quarter-finals, Semi-finals, then the Final",rounds:[{h:"Quarter-finals",keys:["L2-QF1","L2-QF2","L2-QF3","L2-QF4"]},{h:"Semi-finals",keys:["L2-SF1","L2-SF2"]},{h:"Final",keys:["L2-F"]},{h:"3rd place play-off",keys:["L2-3P"],minor:true}],finalKey:"L2-F"},
+ {id:"3",name:"League 3",sub:"Three-pair play-off",roundrobin:true,rounds:[{h:"Play-off matches",keys:["L3-M1","L3-M2","L3-M3"]}],note:"Winning pair v James Cross & Chris Blair  -  date to be confirmed"}
+];
+var M={};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c];});}
+function card(key,minor){
+  var m=M[key]||{};
+  var a=(m.pair_a!=null&&m.pair_a!=="")?m.pair_a:null;
+  var b=(m.pair_b!=null&&m.pair_b!=="")?m.pair_b:null;
+  var sa=(m.score_a!=null)?m.score_a:""; var sb=(m.score_b!=null)?m.score_b:"";
+  var wa=m.winner==="a", wb=m.winner==="b";
+  function row(nm,sc,win){ var nmh = nm!=null ? "<span class='nm'>"+esc(nm)+"</span>" : "<span class='nm tbc'>TBC</span>"; return "<div class='row"+(win?" win":"")+"'>"+nmh+"<span class='sc'>"+esc(sc)+"</span></div>"; }
+  return "<div class='mc"+(minor?" minor":"")+"'>"+row(a,sa,wa)+row(b,sb,wb)+"</div>";
+}
+function championBanner(lg){ if(!lg.finalKey) return ""; var f=M[lg.finalKey]; if(f&&(f.winner==="a"||f.winner==="b")){ var nm=f.winner==="a"?f.pair_a:f.pair_b; if(nm) return "<div class='champ'>"+TROPHY+" Champions &mdash; "+esc(nm)+"</div>"; } return ""; }
+function standings(lg){
+  var tally={}; function add(n){ if(!tally[n]) tally[n]={w:0,l:0}; return tally[n]; }
+  lg.rounds[0].keys.forEach(function(k){ var m=M[k]; if(!m)return; if(m.pair_a) add(m.pair_a); if(m.pair_b) add(m.pair_b);
+    if(m.winner==="a"&&m.pair_a&&m.pair_b){add(m.pair_a).w++;add(m.pair_b).l++;} if(m.winner==="b"&&m.pair_a&&m.pair_b){add(m.pair_b).w++;add(m.pair_a).l++;} });
+  var rows=Object.keys(tally).map(function(n){return {n:n,w:tally[n].w,l:tally[n].l};});
+  rows.sort(function(x,y){return y.w-x.w || x.l-y.l || x.n.localeCompare(y.n);});
+  if(!rows.length) return "";
+  var h="<table class='stand'><thead><tr><th>Pair</th><th>W</th><th>L</th></tr></thead><tbody>";
+  rows.forEach(function(r){ h+="<tr><td>"+esc(r.n)+"</td><td class='n'>"+r.w+"</td><td class='n'>"+r.l+"</td></tr>"; });
+  return h+"</tbody></table>";
+}
+function render(){
+  var out="";
+  LEAGUES.forEach(function(lg){
+    out+="<div class='league'><div class='lh'><span class='tag'>"+esc(lg.name)+"</span><span class='ls'>"+esc(lg.sub)+"</span></div>";
+    out+=championBanner(lg);
+    if(lg.roundrobin){
+      out+="<div class='cols'><div class='col'><div class='colh'>"+esc(lg.rounds[0].h)+"</div>";
+      lg.rounds[0].keys.forEach(function(k){ out+=card(k,false); }); out+="</div></div>";
+      out+=standings(lg); if(lg.note) out+="<div class='rrnote'>"+esc(lg.note)+"</div>";
+    } else {
+      out+="<div class='cols'>";
+      lg.rounds.forEach(function(rd){ out+="<div class='col"+(rd.minor?" minorcol":"")+"'><div class='colh'>"+esc(rd.h)+"</div>"; rd.keys.forEach(function(k){ out+=card(k, rd.minor); }); out+="</div>"; });
+      out+="</div>";
+    }
+    out+="</div>";
+  });
+  document.getElementById("stage").innerHTML=out;
+}
+function load(){ fetch(SB_URL+"/rest/v1/bpc_bracket_matches?select=match_key,pair_a,pair_b,score_a,score_b,winner&event_key=eq."+encodeURIComponent(EVENT),{headers:H}).then(function(r){return r.json();}).then(function(d){ M={}; (Array.isArray(d)?d:[]).forEach(function(x){M[x.match_key]=x;}); render(); }).catch(function(){}); }
+load(); setInterval(load,5000);
+</script>
+</body>
+</html>
