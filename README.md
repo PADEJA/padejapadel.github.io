@@ -16,11 +16,11 @@ TV/clubhouse displays — as plain static HTML served by **GitHub Pages** at
 | Group | Pages |
 |---|---|
 | Public / legal | `index`, `get`, `privacy-policy`, `child-safety-standards`, `delete-account`, `reset-password` |
-| Live scoring | `live-scores`, `scorer`, `match`, `broadcast`, `court`, `display` |
-| Competitions | `competition`, `tournament`, `join-league`, `entry-paid`, `gkr-autumn-2026` |
-| Admin console | `padeja-admin` is the front door (Home, Users, Devices). Plain-English guide: [`ADMIN-CONSOLE.md`](ADMIN-CONSOLE.md) |
+| Live scoring | `live-scores`, `scorer`, `match`, `broadcast`, `court`, `display`, `tablet` (court tablet QR code), `claim` (save a Just Play match from a court tablet) |
+| Competitions | `competition`, `tournament`, `join-league`, `entry-paid`, `gkr-autumn-2026`, `league` and `league-admin` (live league and score entry; `league2`–`league4` and `league-admin2`–`league-admin4` are numbered copies uploaded on 3–4 Dec 2026) |
+| Admin console | `padeja-admin` is the front door (Home, Users, Devices). `club-ads` (Tablet screens) and `kiosk-adverts` (Kiosk offers) open under Devices for super-admins. Plain-English guide: [`ADMIN-CONSOLE.md`](ADMIN-CONSOLE.md). Any change to `padeja-console.js` must bump `padeja-console.js?v=<date>` in every admin page |
 | Club tools | `clubconsole`, `clubmanager`, `hostmanager`, `host-console`, `county-console`, `padeja-club-dashboard`, `statements`, `storeadmin`, `booking`, `coaching`, `BPC-Benefits`, `Benefitsadmin` |
-| TV / clubhouse displays | `bpc-home`, `bpc-court?court=N`, `bpc-wall`, `padeja-display-brentwood`, `beaulieu-display`, `county-display`, `host-display`, `clubhouse-setup` → `clubhouse` |
+| TV / clubhouse displays | `bpc-home`, `bpc-court?court=N`, `bpc-wall` (`?show=` picks courts), `bpc-partners`, `kiosk-ads` (offers and partners player), `kiosk-comps` (competitions strip), `padeja-display-brentwood`, `beaulieu-display`, `county-display`, `host-display`, `clubhouse-setup` → `clubhouse` |
 | Payments | `stripe-return`, `stripe-refresh` |
 | Assets | `promo/`, `sponsors/`, `team-logos/`, `padeja-og.jpg`, Padeja logos |
 
