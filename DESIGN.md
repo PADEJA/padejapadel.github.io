@@ -112,6 +112,11 @@ A lighter, friendlier area inside the dark app — the `cb*` palette:
 **Rule:** the accent is the *only* thing a club changes. Keep the rest identical, and
 store the accent in the club's config row rather than in code.
 
+**Seasonal theme: Christmas** (kiosk home screen; Settings > Theme, Automatic from 1 December to 6 January).
+It uses existing tokens only: snow in `ink`, a string of fairy lights in `danger` `#E24B4A` / `success` `#1D9E75` /
+gold `#F2C14E` on a `faint` wire, section labels in gold and "CLUBHOUSE DISPLAYS" in `danger`. The welcome line
+reads "Merry Christmas from <club>". The navy canvas, panels, tiles and club accent stay as they are.
+
 ### 3.6 Public web (`index`, `get`, `padeja-home`)
 The public pages use the **scoring variant** (3.2): navy `#0D1B2A`, panels `#12243A` /
 `#0F1E30`, teal `#00D4AA`, sky `#00A8FF`, coral `#FF6B6B`, gold `#FFD54A`, text `#EAF2FF`,
