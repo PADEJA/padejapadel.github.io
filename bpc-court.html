@@ -332,6 +332,7 @@ var COURT_SPONSORS = {
     renderStats(aP, bP, stats);
   }
 
+  function isFin(m){ return !!m && ((m.match_winner||"").toString().trim()!=="" || /finish|complete|ended/.test((m.match_state||"").toLowerCase())); }
   function ageMin(m){ if(!m||!m.updated_at) return 1e9; var t=Date.parse(m.updated_at); return isNaN(t)?1e9:(Date.now()-t)/60000; }
 
   function demo(){
@@ -362,7 +363,7 @@ var COURT_SPONSORS = {
     fetch(url, { headers: { apikey: ANON, Authorization: "Bearer " + ANON } })
       .then(function(r){ return r.json(); })
       .then(function(rows){
-        var m = (rows && rows[0] && ageMin(rows[0]) <= STALE_MIN) ? rows[0] : null;
+        var m = (rows && rows[0] && ageMin(rows[0]) <= STALE_MIN && !isFin(rows[0])) ? rows[0] : null;  // a finished match clears the court
         render(m);
         document.getElementById("offline").textContent = "";
       })

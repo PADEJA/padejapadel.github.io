@@ -333,7 +333,7 @@ window.BPCGate = (function(){
       + "&court_number=eq." + n + "&order=updated_at.desc&limit=1";
     return fetch(url, { headers:{ apikey:ANON, Authorization:"Bearer "+ANON } })
       .then(function(r){ return r.json(); })
-      .then(function(rows){ var m=(rows && rows[0] && ageMin(rows[0])<=STALE_MIN)? rows[0] : null; renderCard(n, m); return true; })
+      .then(function(rows){ var m=(rows && rows[0] && ageMin(rows[0])<=STALE_MIN && !isFin(rows[0]))? rows[0] : null; renderCard(n, m);  // a finished match clears the court return true; })
       .catch(function(){ return false; });
   }
 
