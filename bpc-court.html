@@ -281,7 +281,7 @@ var COURT_SPONSORS = {
             var S = YT.PlayerState;
             if(e.data === S.PLAYING){ kicks = 0; clearTimeout(timer); }
             else if(e.data === S.BUFFERING){ later(kick, 45000); }         // let YouTube ride out a slow patch; nudge only if it never recovers
-            else { later(kick, 1500); }                                    // paused, ended, cued or unstarted
+            else { later(kick, 3000); }                                    // paused, ended, cued or unstarted: give it 3 s first
           },
           onError: function(){ later(kick, 5000); }
         }});

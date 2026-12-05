@@ -287,7 +287,7 @@ window.BPCGate = (function(){
             var S = YT.PlayerState;
             if(e.data === S.PLAYING){ kicks = 0; clearTimeout(timer); }
             else if(e.data === S.BUFFERING){ later(kick, 45000); }         // let YouTube ride out a slow patch; nudge only if it never recovers
-            else { later(kick, 1500); }                                    // paused, ended, cued or unstarted
+            else { later(kick, 3000); }                                    // paused, ended, cued or unstarted: give it 3 s first
           },
           onError: function(){ later(kick, 5000); }
         }});
@@ -386,20 +386,33 @@ window.BPCGate = (function(){
   }
 
   /* ---------- polling ---------- */
-  function pollScoreOne(n){
+  /* One request for every shown court's score (was one per court every 3 s), and the camera check every 10 s
+     instead of every 3 s (each check also asks the camera relay). Fewer requests leave more of the club's
+     connection and the stick's processor for the video itself. */
+  var STREAM_EVERY = 10000, lastStreamPoll = 0;
+  function pollScores(){
+    var since = new Date(Date.now() - STALE_MIN * 60000).toISOString();
     var url = SUPA + "/rest/v1/live_matches?select=" + encodeURIComponent(COLS)
-      + "&court_number=eq." + n + "&order=updated_at.desc&limit=1";
+      + "&court_number=in.(" + SHOW.join(",") + ")&updated_at=gte." + encodeURIComponent(since)
+      + "&order=updated_at.desc&limit=200";
     return fetch(url, { headers:{ apikey:ANON, Authorization:"Bearer "+ANON } })
-      .then(function(r){ return r.json(); })
-      .then(function(rows){ var m=(rows && rows[0] && ageMin(rows[0])<=STALE_MIN && !isFin(rows[0]))? rows[0] : null; renderCard(n, m); return true; })   // a finished match clears the court
+      .then(function(r){ if(!r.ok) throw new Error("http " + r.status); return r.json(); })
+      .then(function(rows){
+        SHOW.forEach(function(n){
+          var latest = null;   // rows are newest first: the first one for a court is its latest
+          for(var k = 0; k < rows.length; k++){ if(+rows[k].court_number === n){ latest = rows[k]; break; } }
+          // a finished match clears the court
+          renderCard(n, (latest && !isFin(latest)) ? latest : null);
+        });
+        return true;
+      })
       .catch(function(){ return false; });
   }
 
   function poll(){
-    var jobs=[];
-    SHOW.forEach(function(n){ jobs.push(pollScoreOne(n)); pollStreamOne(n); });
-    Promise.all(jobs).then(function(res){
-      document.getElementById("offline").textContent = res.some(Boolean) ? "" : "reconnecting…";
+    if(Date.now() - lastStreamPoll >= STREAM_EVERY){ lastStreamPoll = Date.now(); SHOW.forEach(pollStreamOne); }
+    pollScores().then(function(ok){
+      document.getElementById("offline").textContent = ok ? "" : "reconnecting…";
     });
   }
 
