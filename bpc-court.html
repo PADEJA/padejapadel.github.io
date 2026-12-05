@@ -241,8 +241,9 @@ var COURT_SPONSORS = {
     currentEmbed = null;
   }
   /* Steady live player: keeps the YouTube live feed playing through network hiccups instead of reloading it.
-     Through the YouTube player API it nudges a paused or stopped player back to play, and after a long stall
-     jumps to the live edge. Only if it stays stuck for about a minute is the video reloaded, as a last resort. */
+     Through the YouTube player API it nudges a paused or stopped player back to play; buffering is left to YouTube
+     (jumping ahead made slow patches worse). Only if it stays stuck for a long time is it replaced, as a last resort.
+     YouTube's own controls are hidden so they don't pop up over the feed. */
   var SteadyYT = (function(){
     var api = null;
     function loadApi(){
@@ -261,7 +262,8 @@ var COURT_SPONSORS = {
       // the player API only talks to www.youtube.com; the relay hands out youtube.com/embed/... addresses
       embed = String(embed).replace(/^https?:\/\/(m\.)?youtube\.com\//i, "https://www.youtube.com/");
       return embed + (embed.indexOf("?")>-1 ? "&" : "?")
-        + "autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
+        + "autoplay=1&mute=1&playsinline=1&rel=0&controls=0&disablekb=1&fs=0&iv_load_policy=3&modestbranding=1"
+        + "&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
     }
     function attach(iframe){
       loadApi().then(function(){
@@ -273,13 +275,12 @@ var COURT_SPONSORS = {
           try{ p.mute(); p.playVideo(); }catch(e){}
           later(kick, 10000);                                              // still not playing in 10 s: again
         }
-        function toLive(){ try{ var d = p.getDuration(); if(d > 0) p.seekTo(d, true); p.playVideo(); }catch(e){} later(kick, 10000); }
         p = new YT.Player(iframe, { events: {
           onReady: function(){ try{ p.mute(); p.playVideo(); }catch(e){} },
           onStateChange: function(e){
             var S = YT.PlayerState;
             if(e.data === S.PLAYING){ kicks = 0; clearTimeout(timer); }
-            else if(e.data === S.BUFFERING){ later(toLive, 12000); }       // long stall: catch up to live
+            else if(e.data === S.BUFFERING){ later(kick, 45000); }         // let YouTube ride out a slow patch; nudge only if it never recovers
             else { later(kick, 1500); }                                    // paused, ended, cued or unstarted
           },
           onError: function(){ later(kick, 5000); }
