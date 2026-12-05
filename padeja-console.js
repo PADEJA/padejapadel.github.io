@@ -154,6 +154,16 @@
         return v;
       }
 
+      // Plain words for the sign-in errors people actually hit.
+      function plain(err) {
+        var code = err.code || '', m = err.message || '';
+        if (code === 'otp_disabled' || /signups not allowed/i.test(m)) return 'No Padeja account uses that email. Check the spelling.';
+        if (code === 'invalid_credentials' || /invalid login credentials/i.test(m)) return 'Wrong email or password. Check the spelling of your email, or press Forgot your password?';
+        if (code === 'email_not_confirmed') return 'This email has not been confirmed yet. Use Email me a sign-in link.';
+        if (code === 'over_email_send_rate_limit' || err.status === 429) return 'Too many tries. Wait a minute, then try again.';
+        return m;
+      }
+
       var done = false;
       function finish() { if (!done) { done = true; sub.data.subscription.unsubscribe(); resolve(); } }
       // Also covers signing in from another tab. Nothing async inside: supabase-js would deadlock.
@@ -166,14 +176,14 @@
         $('go').disabled = true; say('Signing in…', true);
         var r = await sb.auth.signInWithPassword({ email: email, password: $('pw').value });
         $('go').disabled = false;
-        if (r.error) return say(r.error.message);
+        if (r.error) return say(plain(r.error));
         finish();
       });
       $('magic').onclick = async function () {
         var email = needEmail(); if (!email) return;
         // Only existing accounts get a link: this never creates one.
         var r = await sb.auth.signInWithOtp({ email: email, options: { shouldCreateUser: false, emailRedirectTo: here } });
-        say(r.error ? r.error.message : 'Check your email for the sign-in link.', !r.error);
+        say(r.error ? plain(r.error) : 'Check your email for the sign-in link.', !r.error);
       };
       $('forgot').onclick = async function () {
         var email = needEmail(); if (!email) return;
