@@ -116,6 +116,7 @@
       <button data-view="updates">App updates</button>
       <button data-view="pins">Staff PIN</button>
       <button data-view="kiosks">Kiosks</button>
+      <button data-href="club-ads.html">Tablet screens</button>
     </div>
     <div class="err" id="loadMsg"></div>
 
@@ -228,7 +229,7 @@
       <div class="card">
         <h2>Clubs with tablets</h2>
         <div class="scroll"><table>
-          <thead><tr><th>Club</th><th>Tablets</th><th>Staff PIN</th></tr></thead>
+          <thead><tr><th>Club</th><th>Tablets</th><th>Staff PIN</th><th></th></tr></thead>
           <tbody id="pinBody"></tbody>
         </table></div>
       </div>
@@ -828,8 +829,9 @@ function renderPins(){
       : own ? '<span class="chip good">Own PIN</span> <span class="mini">set ' + esc(new Date(own).toLocaleDateString()) + '</span>'
       : fleet ? '<span class="chip info">Default PIN</span>'
       : '<span class="chip bad">No PIN</span> <span class="mini">opens without one</span>';
-    return '<tr><td><b>' + esc(c.name) + '</b></td><td>' + n[c.id] + '</td><td>' + chip + '</td></tr>';
-  }).join('') || '<tr><td colspan="3" class="faint">No club has tablets yet.</td></tr>';
+    return '<tr><td><b>' + esc(c.name) + '</b></td><td>' + n[c.id] + '</td><td>' + chip + '</td>' +
+      '<td><a class="btn alt sm" href="club-ads.html?club=' + encodeURIComponent(c.id) + '">Tablet screens</a></td></tr>';
+  }).join('') || '<tr><td colspan="4" class="faint">No club has tablets yet.</td></tr>';
 }
 function showPinState(){
   var id = $('pinClub').value, at = S.pins ? (id ? clubPinDate(id) : S.pins.fleet_updated_at) : null;
@@ -1373,7 +1375,10 @@ function setView(v){
 function route(){ setView(location.hash.slice(1)); }
 
 function wire(){
-  document.querySelectorAll('.nav button').forEach(function(b){ b.onclick = function(){ location.hash = b.getAttribute('data-view'); }; });
+  document.querySelectorAll('.nav button').forEach(function(b){ b.onclick = function(){
+    var href = b.getAttribute('data-href');   // a separate page shown as a Devices tab
+    if(href) location.href = href; else location.hash = b.getAttribute('data-view');
+  }; });
   window.addEventListener('hashchange', route);
   var typing = null;
   $('uq').addEventListener('input', function(){ clearTimeout(typing); typing = setTimeout(function(){

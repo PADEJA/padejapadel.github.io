@@ -28,7 +28,7 @@ all of them. It does not sign you out of the phone apps.
 | Host manager | Competitions you host yourself | Anyone signed in (you only see your own) |
 | Scorer | Enter scores | Anyone signed in (you only see events you were added to) |
 | Court booking | Courts, prices, bookings and members | That club's booking admins, and super-admins |
-| Tablet screens | Pictures shown on court tablets | That club's booking admins, and super-admins |
+| Tablet screens | Pictures shown on court tablets | That club's booking admins. Super-admins find it under **Devices** |
 | Store | Products, orders and discounts | That store's team, and super-admins |
 | Statements | Money in and payouts | The account owner, people given access, and super-admins |
 | Benefits | Member partner offers | Super-admins |
@@ -61,6 +61,7 @@ Check the email address carefully before you give access. Anyone who controls th
 | **Tablets** | Every court tablet: whether it is online, serial number, club and court, app version and health. Search, filter by club, and **Download list (CSV)**. **Manage** on a tablet shows full details and lets you type in a serial number or change its club and court. |
 | **App updates** | Choose which tablet app version is installed |
 | **Staff PIN** | The PIN club staff use on a tablet's settings |
+| **Tablet screens** | Each club's idle slides (see below). Staff PIN → **Clubs with tablets** also links each club straight to its screens. |
 | **Kiosks** | Every clubhouse TV kiosk: online, serial number, tag, club, what is on screen, network and app version. **Manage** shows full details, with **Copy details**. |
 
 **Updates only happen when you choose them.** Publishing a new release installs nothing by itself.
@@ -76,7 +77,7 @@ A serial number reported by the device itself always wins. If a device cannot re
 
 ## Tablet screens (idle slides)
 
-Open **Tablet screens**, then choose the club in the **Club** box at the top. Clubs that have tablets are listed first.
+Open **Tablet screens** (super-admins: **Devices → Tablet screens**), then choose the club in the **Club** box at the top. Clubs that have tablets are listed first.
 Each club has its own slides and its own idle settings, so every club's screens can be different.
 
 ## Resetting a password
@@ -152,3 +153,7 @@ git push
 - **Devices → Kiosks** and **Devices → Tablets** show whether each device is online, its serial number and full details.
 - Tablets can be downloaded as a CSV list.
 - **Tablet screens** has a **Club** box at the top and opens on a club that has tablets.
+
+## What changed on 5 December 2026
+
+- For super-admins, **Tablet screens** moved from the menu to a tab under **Devices**. Club staff still have it in their menu.
