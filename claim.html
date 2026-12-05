@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="robots" content="noindex" />
+<title>Save your match · Padeja Live</title>
+<meta name="description" content="Add the players to a match played on a Padeja court tablet." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@500;700;800;900&display=swap" rel="stylesheet" />
+<!--
+  Opened by the QR code a Padeja court tablet shows at the end of a "Just Play" match: claim.html?m=CODE&t=TOKEN
+  It shows the result and hands the match to the Padeja Live phone app (padeja://claim?m=CODE&t=TOKEN), where a player
+  adds the four players and saves it to everyone's history. The token is the match's secret: without it nothing is shown.
+  Database side: court_tablet_quick_match_preview (sql/quick_match.sql in the court tablet repository).
+  Colours and type: DESIGN.md section 3.6 (public web).
+-->
+<style>
+  :root{ --bg:#0D1B2A; --panel:#12243A; --deep:#0F1E30; --teal:#00D4AA; --text:#EAF2FF; --dim:#8EA6C4; --line:rgba(255,255,255,.08); }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  body{background:var(--bg);color:var(--text);font-family:'Hanken Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;
+    min-height:100dvh;display:flex;align-items:center;justify-content:center;
+    padding:20px 16px calc(20px + env(safe-area-inset-bottom));}
+  .wrap{width:100%;max-width:420px;text-align:center}
+  .brand{font-weight:900;letter-spacing:3px;font-size:18px;margin-bottom:14px}
+  .brand span{color:var(--teal)}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:22px 18px}
+  .eyebrow{font-size:12px;font-weight:800;letter-spacing:2px;color:var(--dim);text-transform:uppercase}
+  .winner{font-size:30px;font-weight:900;margin-top:8px}
+  .score{font-size:clamp(30px,12vw,48px);font-weight:900;letter-spacing:.06em;padding:6px 0 4px}
+  .meta{color:var(--dim);font-size:14px;margin-bottom:6px}
+  .btn{display:block;width:100%;border:0;border-radius:16px;padding:16px;font:inherit;font-size:17px;font-weight:900;
+    text-decoration:none;cursor:pointer;margin-top:10px}
+  .primary{background:var(--teal);color:#000}
+  .ghost{background:var(--deep);color:var(--text);border:1px solid var(--line)}
+  .help{color:var(--dim);font-size:14px;line-height:1.55;margin-top:16px}
+  .help b{color:var(--text)}
+  .stores{display:flex;gap:10px;margin-top:6px}
+  .stores .btn{font-size:14px;padding:13px 8px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="brand">PADEJA <span>LIVE</span></div>
+
+  <div id="loading" class="card"><p class="help">Finding your match...</p></div>
+
+  <div id="found" class="card hidden">
+    <div class="eyebrow">Just Play match</div>
+    <div id="winner" class="winner"></div>
+    <div id="score" class="score"></div>
+    <div id="meta" class="meta"></div>
+    <a id="open" class="btn primary" href="#">Add players in Padeja Live</a>
+    <p class="help">Pick the four players, then tap <b>Save</b>. The result goes into everyone's match history.
+      Only one person needs to do this.</p>
+    <p class="help">Don't have the app yet? Get it, sign in, then scan the tablet's QR code again.</p>
+    <div class="stores">
+      <a class="btn ghost" href="https://apps.apple.com/gb/app/padeja-padel-score-tracker/id6773087938">App Store</a>
+      <a class="btn ghost" href="https://play.google.com/store/apps/details?id=com.padelpals.score">Google Play</a>
+    </div>
+  </div>
+
+  <div id="problem" class="card hidden">
+    <div id="problemTitle" class="eyebrow">Match not found</div>
+    <p id="problemText" class="help">Scan the QR code on the court tablet again.</p>
+  </div>
+</div>
+
+<script>
+  // Public anon key: safe in a web page. The match is only shown to someone holding its token.
+  const SUPABASE_URL = "https://odrckirnjavfptlfygbo.supabase.co";
+  const ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
+  const q = new URLSearchParams(location.search);
+  const code = (q.get("m") || "").trim().toUpperCase();
+  const token = (q.get("t") || "").trim().toUpperCase();
+  const $ = (id) => document.getElementById(id);
+
+  function problem(title, text) {
+    $("loading").classList.add("hidden");
+    $("problemTitle").textContent = title;
+    $("problemText").textContent = text;
+    $("problem").classList.remove("hidden");
+  }
+
+  function scoreLine(m) {
+    let sets = [];
+    try { sets = JSON.parse(m.sets_json || "[]"); } catch (e) {}
+    const done = sets.filter((s) => s && s.completed);
+    if (done.length) return done.map((s) => s.a + "-" + s.b).join("   ");
+    return (m.sets_a || 0) + "-" + (m.sets_b || 0);
+  }
+
+  async function load() {
+    if (!/^[A-Z0-9]{6}$/.test(code) || !/^[A-Z0-9]{20}$/.test(token)) {
+      return problem("No match in this link", "Scan the QR code on the court tablet's end-of-match screen.");
+    }
+    let m = null;
+    try {
+      const res = await fetch(SUPABASE_URL + "/rest/v1/rpc/court_tablet_quick_match_preview", {
+        method: "POST",
+        headers: { apikey: ANON, Authorization: "Bearer " + ANON, "Content-Type": "application/json" },
+        body: JSON.stringify({ p_match_code: code, p_token: token }),
+      });
+      if (!res.ok) throw new Error("HTTP " + res.status);
+      m = await res.json();
+    } catch (e) {
+      return problem("Could not check the match", "Check your phone's internet connection and scan again.");
+    }
+    if (!m) return problem("Match not found", "This QR code is not valid any more. Scan the one on the tablet again.");
+    if (m.claimed) return problem("Already saved", "Someone has already added the players. It is in their match history.");
+    if (new Date(m.expires_at) < new Date()) return problem("Too late to save", "Just Play matches can be saved for 7 days.");
+
+    $("winner").textContent = m.finished ? (m.winner === "B" ? "Team B won" : "Team A won") : "Match still being played";
+    $("score").textContent = scoreLine(m);
+    const when = new Date(m.played_at);
+    $("meta").textContent = [m.club_name, when.toLocaleDateString(undefined, { day: "numeric", month: "short" }) + " " +
+      when.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" }), m.deuce_rule].filter(Boolean).join(" · ");
+
+    // Android: an intent link opens the app, or its Play Store page when it is not installed. iPhone: the app's link.
+    const play = "https://play.google.com/store/apps/details?id=com.padelpals.score";
+    const query = "m=" + code + "&t=" + token;
+    $("open").href = /Android/i.test(navigator.userAgent)
+      ? "intent://claim?" + query + "#Intent;scheme=padeja;package=com.padelpals.score;" +
+        "S.browser_fallback_url=" + encodeURIComponent(play) + ";end"
+      : "padeja://claim?" + query;
+    if (!m.finished) $("open").textContent = "Add players when the match ends";
+
+    $("loading").classList.add("hidden");
+    $("found").classList.remove("hidden");
+  }
+  load();
+</script>
+</body>
+</html>
