@@ -139,6 +139,15 @@ window.BPCGate = (function(){
   .adbrand .sub{font-size:1.6vh;font-weight:700;color:var(--muted2);letter-spacing:.08em;text-transform:uppercase;}
 
   #offline{position:fixed;bottom:1vh;right:1.4vw;font-size:1.5vh;color:var(--red);opacity:.85;}
+  /* TV remote: the arrows pick a court (or the Stop button), OK opens that court on its own */
+  .card.court{cursor:pointer;}
+  .card.court:focus{outline:none;}
+  .card.court.kfocus{border-color:var(--gold);box-shadow:0 0 0 .4vh var(--gold);}
+  #kStop{position:fixed;right:1.4vw;bottom:1.6vh;z-index:50;display:none;font:inherit;font-size:1.8vh;font-weight:800;
+    color:var(--txt);background:var(--card);border:1px solid var(--brd);border-radius:1.2vh;padding:1vh 1.4vw;cursor:pointer;}
+  #kStop.on{display:block;}
+  #kStop:focus{outline:none;}
+  #kStop.kfocus{border-color:var(--gold);box-shadow:0 0 0 .4vh var(--gold);}
 </style>
 </head>
 <body>
@@ -150,6 +159,7 @@ window.BPCGate = (function(){
   <div id="grid"></div>
 </div>
 <div id="offline"></div>
+<button id="kStop" type="button" tabindex="-1">Stop all cameras</button>
 
 <script>
 (function(){
@@ -193,13 +203,16 @@ window.BPCGate = (function(){
   // Build the cards once; polls fill them in.
   var cards = {};
   SHOW.forEach(function(n){
-    var c = document.createElement("div"); c.className="card";
+    var c = document.createElement("div"); c.className="card court"; c.tabIndex = -1; c.setAttribute("data-court", n);
     c.innerHTML =
       '<div class="chead"><div class="cname">Court '+n+'</div><div class="badge idle" data-badge>—</div></div>'
       + '<div class="stage"><div class="video" data-video></div><div class="panel" data-panel></div></div>';
     grid.appendChild(c);
     cards[n] = { card:c, badge:c.querySelector("[data-badge]"), video:c.querySelector("[data-video]"), panel:c.querySelector("[data-panel]") };
   });
+  // Pick a court (OK on the remote, or a tap) to see it on its own; Back returns to this wall.
+  function openCourt(n){ location.href = "bpc-court.html?court=" + n; }
+  SHOW.forEach(function(n){ cards[n].card.addEventListener("click", function(){ openCourt(n); }); });
   if (shape) {
     for (var spare = shape[0] * shape[1] - SHOW.length; spare > 0; spare--) {
       var a = document.createElement("div"); a.className = "card adcard";
@@ -306,7 +319,7 @@ window.BPCGate = (function(){
     }
     if(embed===camEmbed[n]) return;   // same stream already playing — don't reload
     camEmbed[n]=embed;
-    slot.video.innerHTML = '<iframe src="'+SteadyYT.src(embed)+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Court '+n+' camera"></iframe>';
+    slot.video.innerHTML = '<iframe src="'+SteadyYT.src(embed)+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen tabindex="-1" title="Court '+n+' camera"></iframe>';
     SteadyYT.attach(slot.video.querySelector("iframe"));
     slot.video.className="video on"; slot.card.classList.add("hasvideo");
   }
@@ -431,6 +444,61 @@ window.BPCGate = (function(){
     document.addEventListener("visibilitychange",function(){ if(document.visibilityState==="visible"&&!lock)acquire(); });
     setInterval(function(){ if(!lock)acquire(); },30000); acquire();
   })();
+
+  /* ---------- TV remote ----------
+     The arrow keys move a highlight between the items on screen and OK (Enter) presses the highlighted one.
+     In the Padeja kiosk app (1.0.13+) the camera Stop button is part of the page, so it can be picked like
+     anything else instead of OK always meaning "stop". */
+  var KRemote = (function(){
+    var K = window.PadejaKiosk, stopBtn = document.getElementById("kStop"), cur = null, getItems = function(){ return []; }, onOpen = function(){};
+    var stopList = "";
+    try{ stopList = (K && K.stopCourts) ? String(K.stopCourts() || "") : ""; }catch(e){ stopList = ""; }
+    if(stopList){
+      var n = stopList.split(",").length;
+      stopBtn.textContent = n === 1 ? "Stop camera" : "Stop all cameras";
+      stopBtn.classList.add("on");
+      stopBtn.addEventListener("click", function(){ try{ K.stop(); }catch(e){} });
+      try{ K.pageHandlesStop(); }catch(e){}
+    }
+    function items(){ var l = getItems().filter(function(el){ return el && el.isConnected; }); if(stopList) l.push(stopBtn); return l; }
+    function mark(el){
+      if(cur) cur.classList.remove("kfocus");
+      cur = el; if(!el) return;
+      el.classList.add("kfocus");
+      try{ el.focus({ preventScroll:true }); }catch(e){}
+    }
+    function centre(el){ var r = el.getBoundingClientRect(); return { x:r.left + r.width/2, y:r.top + r.height/2 }; }
+    function move(dx, dy){
+      var l = items(); if(!l.length) return;
+      if(!cur || l.indexOf(cur) < 0){ mark(l[0]); return; }
+      var a = centre(cur), best = null, bestScore = 1e12;
+      l.forEach(function(el){
+        if(el === cur) return;
+        var b = centre(el), ddx = b.x - a.x, ddy = b.y - a.y;
+        var along = dx ? ddx*dx : ddy*dy, across = dx ? Math.abs(ddy) : Math.abs(ddx);
+        if(along <= 1) return;                       // must lie in the direction pressed
+        var score = along + across*2;
+        if(score < bestScore){ bestScore = score; best = el; }
+      });
+      if(best) mark(best);
+    }
+    document.addEventListener("keydown", function(e){
+      if(document.getElementById("bpcGate")) return;  // the access-code box has its own keys
+      var k = e.key;
+      if(k === "ArrowLeft"){ move(-1,0); e.preventDefault(); }
+      else if(k === "ArrowRight"){ move(1,0); e.preventDefault(); }
+      else if(k === "ArrowUp"){ move(0,-1); e.preventDefault(); }
+      else if(k === "ArrowDown"){ move(0,1); e.preventDefault(); }
+      else if(k === "Enter" || k === " "){
+        if(!cur || !cur.isConnected) return;
+        e.preventDefault();
+        if(cur === stopBtn){ try{ K.stop(); }catch(err){} } else onOpen(cur);
+      }
+    });
+    return { setItems:function(fn){ getItems = fn; }, onOpen:function(fn){ onOpen = fn; } };
+  })();
+  KRemote.setItems(function(){ return SHOW.map(function(n){ return cards[n].card; }); });
+  KRemote.onOpen(function(el){ var n = +el.getAttribute("data-court"); if(n) openCourt(n); });
 
   BPCGate.ensure();   // prompt once for the club code (remembered after that)
   poll();
