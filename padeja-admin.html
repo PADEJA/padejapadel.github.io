@@ -117,6 +117,7 @@
       <button data-view="pins">Staff PIN</button>
       <button data-view="kiosks">Kiosks</button>
       <button data-href="club-ads.html">Tablet screens</button>
+      <button data-href="kiosk-adverts.html">Kiosk offers</button>
     </div>
     <div class="err" id="loadMsg"></div>
 
@@ -318,6 +319,17 @@
   <h3 id="kTitle">Kiosk</h3>
   <div class="facts" id="kInfo"></div>
   <div style="margin:-6px 0 14px"><button class="btn alt sm" id="kCopy">Copy details</button></div>
+  <div class="field">
+    <label>Remote control</label>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn alt sm" id="kShot">Take a screenshot</button>
+      <button class="btn alt sm" id="kRestart">Restart the kiosk app</button>
+      <span class="mini" id="kCmdNote"></span>
+    </div>
+    <div class="mini" id="kCmds" style="margin-top:8px"></div>
+    <img id="kShotImg" class="hidden" alt="What the kiosk is showing" style="width:100%;margin-top:10px;border-radius:10px;border:1px solid var(--border);background:#000">
+    <div class="mini faint" id="kShotAt"></div>
+  </div>
   <div class="two">
     <div class="field"><label for="kNick">Nickname</label><input id="kNick" maxlength="60" placeholder="e.g. Bar TV"></div>
     <div class="field"><label for="kActive">Active</label><select id="kActive"><option value="true">Active</option><option value="false">Disabled (no updates)</option></select></div>
@@ -1084,7 +1096,56 @@ function openKiosk(id){
   $('kDevForce').checked = false;
   $('kNotes').value = d.notes || '';
   $('kMsg').textContent = '';
+  openKioskRemote(d);
   $('kDlg').showModal();
+}
+
+// ---- remote restart and screenshot (sql/kiosk_commands.sql; kiosk app 1.0.10 or later) ----
+// A command waits until the kiosk next reports (about every 2 minutes while the kiosk app is open, every 15 minutes
+// when it is in the background) and expires if it isn't picked up within 10 minutes.
+var KIOSK_REMOTE_FROM = 11;   // versionCode of 1.0.10
+var KIOSK_CMD_STATES = { waiting:['info','Waiting for the kiosk'], sent:['info','Kiosk is on it'], done:['good','Done'],
+  failed:['bad','Failed'], expired:['warn','Not picked up'], no_answer:['warn','No answer'] };
+function stopKioskRemote(){ if(S.kioskPoll){ clearTimeout(S.kioskPoll); S.kioskPoll = null; } }
+function openKioskRemote(d){
+  stopKioskRemote();
+  var ok = (d.app_version_code || 0) >= KIOSK_REMOTE_FROM;
+  $('kShot').disabled = !ok; $('kRestart').disabled = !ok;
+  $('kCmdNote').textContent = ok ? '' : 'Needs kiosk app 1.0.10 or later (this one runs ' + (d.app_version_name || 'an older version') + ').';
+  $('kCmds').innerHTML = ''; $('kShotImg').classList.add('hidden'); $('kShotImg').removeAttribute('src'); $('kShotAt').textContent = '';
+  S.kioskShotAt = null;
+  loadKioskRemote(d).catch(function(){});
+}
+async function loadKioskRemote(d){
+  var r = await Promise.all([ rpc('kiosk_admin_device_commands', { p_device_id: d.id }), rpc('kiosk_admin_screenshot', { p_device_id: d.id }) ]);
+  if(S.kioskEditing !== d) return;
+  var cmds = r[0] || [], shot = r[1];
+  $('kCmds').innerHTML = cmds.map(function(c){
+    var st = KIOSK_CMD_STATES[c.state] || ['', c.state];
+    return '<div style="margin:3px 0">' + (c.kind === 'restart' ? 'Restart' : 'Screenshot') + ' · ' + esc(ago(c.requested_at)) +
+      ' <span class="chip ' + st[0] + '">' + esc(st[1]) + '</span>' + (c.result ? ' <span class="faint">' + esc(c.result) + '</span>' : '') + '</div>';
+  }).join('');
+  if(shot && shot.image_b64 && shot.taken_at !== S.kioskShotAt){
+    S.kioskShotAt = shot.taken_at;
+    $('kShotImg').src = 'data:image/jpeg;base64,' + shot.image_b64;
+    $('kShotImg').classList.remove('hidden');
+  }
+  if(shot && shot.taken_at) $('kShotAt').textContent = 'Screenshot taken ' + when(shot.taken_at) + '. Camera video can show as black.';
+  // keep checking while something is still on its way
+  var busy = cmds.some(function(c){ return c.state === 'waiting' || c.state === 'sent'; });
+  stopKioskRemote();
+  if(busy && $('kDlg').open) S.kioskPoll = setTimeout(function(){ loadKioskRemote(d).catch(function(){}); }, 5000);
+}
+async function sendKioskCommand(kind){
+  var d = S.kioskEditing; if(!d) return;
+  if(kind === 'restart' && !confirm('Restart the kiosk app on "' + kioskLabel(d) + '"?\n\nWhatever it is showing closes and its home screen opens again. Camera streams keep running.')) return;
+  var b = $(kind === 'restart' ? 'kRestart' : 'kShot'); b.disabled = true;
+  try{
+    await rpc('kiosk_admin_send_command', { p_device_id: d.id, p_kind: kind });
+    $('kCmdNote').textContent = 'Sent. The kiosk picks it up when it next reports, usually within 2 minutes.';
+    await loadKioskRemote(d);
+  }catch(e){ $('kCmdNote').textContent = 'Could not send: ' + e.message; }
+  b.disabled = false;
 }
 async function saveKiosk(){
   var d = S.kioskEditing; if(!d) return;
@@ -1429,6 +1490,9 @@ function wire(){
   $('kClubPush').onclick = function(){ var c = $('kClubTargetClub').value; if(c) pushKiosks('club', c, $('kClubTargetVer').value, $('kForce').checked, 'every kiosk at ' + kioskClubName(c)); };
   $('kPush').onclick = pushKiosk;
   $('kCopy').onclick = copyKiosk;
+  $('kShot').onclick = function(){ sendKioskCommand('screenshot'); };
+  $('kRestart').onclick = function(){ sendKioskCommand('restart'); };
+  $('kDlg').addEventListener('close', stopKioskRemote);
   KIOSK_PICKS.forEach(function(id){ $(id).addEventListener('change', function(){ $(id).setAttribute('data-picked', $(id).value); }); });
   setInterval(function(){ if(S.devicesLoaded && DEVICE_VIEWS.indexOf(S.view) >= 0 && !$('editDlg').open && !$('kDlg').open) refresh().catch(function(){}); }, 60000);
 }

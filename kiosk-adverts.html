@@ -29,6 +29,9 @@
   .logo i{color:var(--brand);font-style:normal}
   .logo small{display:block;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--tertiary)}
   .wrap{max-width:1000px;margin:0 auto;padding:22px}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .nav a{background:var(--card);color:var(--secondary);border:1px solid var(--border);border-radius:999px;padding:8px 16px;font-weight:700;font-size:14px;text-decoration:none}
+  .nav a.on{background:var(--brand);color:#000;border-color:var(--brand)}
   .btn{background:var(--brand);color:#000;border:0;border-radius:var(--radius-sm);padding:10px 16px;font-weight:700}
   .btn.alt{background:transparent;color:var(--text);border:1px solid var(--border)}
   .btn.danger{background:transparent;color:var(--loss);border:1px solid var(--danger)}
@@ -65,6 +68,14 @@
 </header>
 
 <div class="wrap">
+  <div class="nav hidden" id="deviceNav">
+    <a href="padeja-admin.html#tablets">Tablets</a>
+    <a href="padeja-admin.html#updates">App updates</a>
+    <a href="padeja-admin.html#pins">Staff PIN</a>
+    <a href="padeja-admin.html#kiosks">Kiosks</a>
+    <a href="club-ads.html">Tablet screens</a>
+    <a class="on" href="kiosk-adverts.html" aria-current="page">Kiosk offers</a>
+  </div>
   <div class="err" id="loadMsg"></div>
   <div class="card hidden" id="clubCard">
     <div class="field" style="margin:0"><label for="clubSel">Club</label><select id="clubSel"></select></div>
@@ -295,6 +306,9 @@ function wire(){
 (async function boot(){
   wire();
   S.access = await PadejaConsole.require('kiosk-adverts');
+  if(S.access.is_super_admin){   // super-admins reach this page as a tab under Devices
+    PadejaConsole.setActive('devices'); $('deviceNav').classList.remove('hidden');
+  }
   try{ await enter(); }catch(e){ $('loadMsg').textContent = 'Could not load: ' + e.message; }
 })();
 })();

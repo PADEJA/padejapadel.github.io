@@ -29,6 +29,7 @@ all of them. It does not sign you out of the phone apps.
 | Scorer | Enter scores | Anyone signed in (you only see events you were added to) |
 | Court booking | Courts, prices, bookings and members | That club's booking admins, and super-admins |
 | Tablet screens | Pictures shown on court tablets | That club's booking admins. Super-admins find it under **Devices** |
+| Kiosk offers | Offers and partners slides on the clubhouse kiosk | That club's booking admins. Super-admins find it under **Devices** |
 | Store | Products, orders and discounts | That store's team, and super-admins |
 | Statements | Money in and payouts | The account owner, people given access, and super-admins |
 | Benefits | Member partner offers | Super-admins |
@@ -62,7 +63,8 @@ Check the email address carefully before you give access. Anyone who controls th
 | **App updates** | Choose which tablet app version is installed |
 | **Staff PIN** | The PIN club staff use on a tablet's settings |
 | **Tablet screens** | Each club's idle slides (see below). Staff PIN → **Clubs with tablets** also links each club straight to its screens. |
-| **Kiosks** | Every clubhouse TV kiosk: online, serial number, tag, club, what is on screen, network and app version. **Manage** shows full details, with **Copy details**. |
+| **Kiosks** | Every clubhouse TV kiosk: online, serial number, tag, club, what is on screen, network and app version. **Manage** shows full details, with **Copy details**. **Take a screenshot** and **Restart the kiosk app** (kiosk app 1.0.10 or later) act within about 2 minutes. |
+| **Kiosk offers** | Each club's Offers and partners slides on its clubhouse kiosk (see below). |
 
 **Updates only happen when you choose them.** Publishing a new release installs nothing by itself.
 
@@ -79,6 +81,14 @@ A serial number reported by the device itself always wins. If a device cannot re
 
 Open **Tablet screens** (super-admins: **Devices → Tablet screens**), then choose the club in the **Club** box at the top. Clubs that have tablets are listed first.
 Each club has its own slides and its own idle settings, so every club's screens can be different.
+
+## Kiosk offers (clubhouse kiosk slides)
+
+Open **Kiosk offers** (super-admins: **Devices → Kiosk offers**) and choose the club. The slides play in order on the club's
+kiosk: on its **Offers and partners** button, when nobody has used it for a few minutes, and in the spare square of the
+live courts wall. A slide is a ready-made page (member benefits, preferred partners, the Padeja shop, the club feed),
+any https web page, or the club's advert pictures from **Tablet screens**. Each has its seconds, on/off and optional dates.
+Club staff can change only their own club's slides.
 
 ## Resetting a password
 
@@ -157,3 +167,5 @@ git push
 ## What changed on 5 December 2026
 
 - For super-admins, **Tablet screens** moved from the menu to a tab under **Devices**. Club staff still have it in their menu.
+- **Kiosk offers** added: super-admins under **Devices**, club staff in their menu.
+- **Devices → Kiosks → Manage** has **Take a screenshot** and **Restart the kiosk app** (needs kiosk app 1.0.10).
