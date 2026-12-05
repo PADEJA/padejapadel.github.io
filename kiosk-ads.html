@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Padeja · Offers and partners</title>
+<!--
+  Clubhouse kiosk "Offers and partners" player: kiosk-ads.html?club=<clubs.id>
+  Plays the club's slides (kiosk_ad_slides, set in kiosk-adverts.html) in order, each for its seconds, looping.
+  A "page" slide shows a web page laid out for a 1920x1080 screen; a "club pictures" slide plays the club's advert
+  pictures (club_ads, set in club-ads.html) each for its own seconds. Used by the kiosk's Offers tile, its idle mode
+  and the spare square on the court wall. With no slides it shows a Padeja panel.
+  Colours: DESIGN.md, clubhouse display palette (Brentwood).
+-->
+<style>
+  :root{ --bg:#0A111E; --panel:#101C30; --ink:#EDF3FC; --muted:#93A7C2; --faint:#5B7089; --accent:#34D6C6; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;background:var(--bg);color:var(--ink);overflow:hidden;
+    font-family:"Hanken Grotesk",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+  .layer{position:absolute;inset:0;opacity:0;transition:opacity .6s ease;background:var(--bg);overflow:hidden}
+  .layer.on{opacity:1}
+  .layer img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+  .layer iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none;background:var(--bg)}
+  .brand{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2.4vh;background:var(--panel)}
+  .brand .logo{font-size:9vh;font-weight:800;letter-spacing:.35em;color:var(--accent)}
+  .brand .tag{font-size:2.6vh;font-weight:700;letter-spacing:.3em;color:var(--muted)}
+  .brand .sub{font-size:2.2vh;font-weight:600;color:var(--faint);letter-spacing:.08em;text-transform:uppercase}
+</style>
+</head>
+<body>
+<div class="layer" id="L0"></div>
+<div class="layer" id="L1"></div>
+<script>
+(function(){
+  "use strict";
+  var SUPA = "https://odrckirnjavfptlfygbo.supabase.co";
+  var ANON = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
+  var CLUB = new URLSearchParams(location.search).get("club") || "";
+  var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  var LOAD_WAIT_MS = 5000;     // longest a slide may take to load before it is shown anyway
+  var layers = [document.getElementById("L0"), document.getElementById("L1")], front = 0;
+  var queue = [], at = 0, current = null, timer = null;
+
+  function api(path){
+    return fetch(SUPA + "/rest/v1/" + path, { headers:{ apikey:ANON, Authorization:"Bearer " + ANON } })
+      .then(function(r){ if(!r.ok) throw new Error(r.status); return r.json(); });
+  }
+  function picture(path){ return SUPA + "/storage/v1/object/public/club-ads/" + String(path).split("/").map(encodeURIComponent).join("/"); }
+  function pageUrl(p){
+    try{
+      var u = new URL(p, location.href);
+      return (u.protocol === "https:" || u.origin === location.origin) ? u.href : null;
+    }catch(e){ return null; }
+  }
+  function secs(v, lo, hi, d){ v = parseInt(v, 10); return isNaN(v) ? d : Math.max(lo, Math.min(hi, v)); }
+
+  // The slides, flattened: each page is one item, "club pictures" becomes one item per live picture.
+  function load(){
+    if(!UUID.test(CLUB)) return Promise.resolve([]);
+    return api("kiosk_ad_slides?club_id=eq." + CLUB + "&select=kind,page,seconds&order=sort_order,created_at").then(function(slides){
+      var wantPics = slides.some(function(s){ return s.kind === "club_images"; });
+      return (wantPics ? api("club_ads?club_id=eq." + CLUB + "&select=image_path,seconds&order=sort_order,created_at").catch(function(){ return []; }) : Promise.resolve([]))
+        .then(function(pics){
+          var out = [];
+          slides.forEach(function(s){
+            if(s.kind === "page"){
+              var u = pageUrl(s.page);
+              if(u) out.push({ kind:"page", src:u, secs:secs(s.seconds, 5, 600, 20) });
+            } else {
+              pics.forEach(function(p){ out.push({ kind:"img", src:picture(p.image_path), secs:secs(p.seconds, 3, 120, 10) }); });
+            }
+          });
+          return out;
+        });
+    });
+  }
+
+  function fit(f){
+    var k = Math.min(innerWidth / 1920, innerHeight / 1080);
+    f.style.transform = "translate(" + ((innerWidth - 1920 * k) / 2) + "px," + ((innerHeight - 1080 * k) / 2) + "px) scale(" + k + ")";
+  }
+  addEventListener("resize", function(){ layers.forEach(function(l){ var f = l.querySelector("iframe"); if(f) fit(f); }); });
+
+  function brand(){
+    clearTimeout(timer);
+    var l = layers[front];
+    if(!l.querySelector(".brand")) l.innerHTML = '<div class="brand"><div class="logo">PADEJA</div><div class="tag">PLAY · CONNECT · COMPETE</div><div class="sub">Download the Padeja app</div></div>';
+    l.classList.add("on"); layers[1 - front].classList.remove("on"); layers[1 - front].innerHTML = "";
+    current = null;
+    timer = setTimeout(restart, 60000);   // look for slides again in a minute
+  }
+
+  // Builds the item in the back layer, then fades it in once it has loaded (or after LOAD_WAIT_MS).
+  function show(item, then){
+    if(current && current.src === item.src && queue.length === 1){ then(); return; }   // only one slide: leave it be
+    var back = layers[1 - front], done = false;
+    back.innerHTML = "";
+    var el;
+    if(item.kind === "img"){ el = document.createElement("img"); el.alt = ""; }
+    else { el = document.createElement("iframe"); el.title = "Slide"; el.setAttribute("scrolling", "no"); fit(el); }
+    function ready(){
+      if(done) return; done = true;
+      back.classList.add("on"); layers[front].classList.remove("on");
+      var old = layers[front]; setTimeout(function(){ if(!old.classList.contains("on")) old.innerHTML = ""; }, 800);
+      front = 1 - front; current = item; then();
+    }
+    el.onload = ready; el.onerror = ready; setTimeout(ready, LOAD_WAIT_MS);
+    el.src = item.src;
+    back.appendChild(el);
+  }
+
+  function step(){
+    clearTimeout(timer);
+    if(at >= queue.length){ restart(); return; }
+    var item = queue[at++];
+    show(item, function(){ timer = setTimeout(step, item.secs * 1000); });
+  }
+
+  // At the end of each loop: fetch the slides again, so changes in the console show up without touching the TV.
+  function restart(){
+    load().then(function(q){ queue = q; }, function(){ /* offline: keep playing what we have */ })
+      .then(function(){ at = 0; if(queue.length) step(); else brand(); });
+  }
+  restart();
+})();
+</script>
+</body>
+</html>

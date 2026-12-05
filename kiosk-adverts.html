@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Padeja - Kiosk offers and partners</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="apple-touch-icon" href="padeja-icon-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&display=swap">
+<style>
+  /* Tokens: DESIGN.md section 8 (web). Do not add colours here; add them to DESIGN.md first. */
+  :root{
+    --bg:#0A1624; --card:#162035; --border:#1E3050; --deep:#0D1B2E;
+    --brand:#3BC8F5; --secondary:#8AA4C0; --tertiary:#5A7A99; --text:#FFFFFF;
+    --win:#3DE39E; --loss:#F56040; --danger:#E24B4A;
+    --radius:12px; --radius-lg:14px; --radius-sm:10px;
+    --body:"Hanken Grotesk",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;-webkit-font-smoothing:antialiased}
+  a{color:var(--brand)}
+  button,input,select{font-family:inherit;font-size:14px}
+  button{cursor:pointer}
+  .hidden{display:none !important}
+  header{display:flex;align-items:center;gap:14px;padding:14px 22px;border-bottom:1px solid var(--border);position:sticky;top:0;background:var(--bg);z-index:5}
+  .logo{font-weight:900;font-size:20px;letter-spacing:.5px}
+  .logo i{color:var(--brand);font-style:normal}
+  .logo small{display:block;font-size:11px;font-weight:700;letter-spacing:.2em;text-transform:uppercase;color:var(--tertiary)}
+  .wrap{max-width:1000px;margin:0 auto;padding:22px}
+  .btn{background:var(--brand);color:#000;border:0;border-radius:var(--radius-sm);padding:10px 16px;font-weight:700}
+  .btn.alt{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn.danger{background:transparent;color:var(--loss);border:1px solid var(--danger)}
+  .btn.sm{padding:7px 12px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:16px}
+  .card h2{font-size:16px;font-weight:800;margin-bottom:4px}
+  .sub{color:var(--secondary);font-size:13px;margin-bottom:14px;line-height:1.5}
+  .muted{color:var(--secondary)}
+  .err{color:var(--loss);font-size:14px;font-weight:600;min-height:20px;margin-top:8px}
+  .ok{color:var(--win)}
+  .field{margin-bottom:10px}
+  .field label{display:block;font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--secondary);margin-bottom:6px}
+  input,select{width:100%;background:var(--deep);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px}
+  input[type=checkbox]{width:auto}
+  .inline{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .slide{background:var(--deep);border:1px solid var(--border);border-radius:var(--radius);padding:14px;margin-bottom:12px}
+  .slide.off{opacity:.6}
+  .slide .head{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  .slide .num{font-weight:900;color:var(--tertiary);min-width:22px}
+  .grid{display:grid;grid-template-columns:2fr 2fr 1fr 1fr 1fr;gap:10px}
+  .tools{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+  .pill{display:inline-block;border-radius:999px;padding:3px 10px;font-size:11px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:var(--border);color:var(--secondary)}
+  .savebar{position:sticky;bottom:0;background:var(--bg);border-top:1px solid var(--border);padding:12px 22px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:4;flex-wrap:wrap}
+  .mini{font-size:12px;color:var(--secondary)}
+  code{background:var(--deep);border:1px solid var(--border);border-radius:6px;padding:2px 6px;font-size:12px;word-break:break-all}
+  @media (max-width:760px){ .grid{grid-template-columns:1fr 1fr} .wrap{padding:14px} }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo"><i>PADEJA</i> Clubhouse kiosk<small>Offers and partners</small></div>
+</header>
+
+<div class="wrap">
+  <div class="err" id="loadMsg"></div>
+  <div class="card hidden" id="clubCard">
+    <div class="field" style="margin:0"><label for="clubSel">Club</label><select id="clubSel"></select></div>
+  </div>
+  <div id="appView" class="hidden">
+    <div class="card">
+      <h2>What the kiosk shows</h2>
+      <p class="sub">These slides play in order on your clubhouse kiosk: on its Offers and partners button, when nobody has
+        used it for a few minutes, and in the spare square of the live courts wall. Each shows for the seconds you choose,
+        then the next, looping. The kiosk picks up changes at the end of each loop.</p>
+      <div class="inline">
+        <button class="btn sm" id="addPage">Add a page</button>
+        <button class="btn alt sm" id="addPics">Add your advert pictures</button>
+        <a class="btn alt sm" id="preview" target="_blank" rel="noopener" style="text-decoration:none">Preview on this screen</a>
+      </div>
+      <p class="mini" style="margin-top:12px">Advert pictures are the ones on your <a href="club-ads.html" id="picsLink">tablet screens</a> page.
+        Kiosk link: <code id="kioskLink"></code></p>
+    </div>
+    <div id="slides"></div>
+    <div class="card hidden" id="emptyCard"><p class="muted">No slides yet: the kiosk shows a Padeja panel. Add a page above.</p></div>
+    <div style="height:70px"></div>
+  </div>
+</div>
+
+<div class="savebar hidden" id="saveBar">
+  <div><b id="loopInfo"></b> <span class="mini" id="saveInfo"></span></div>
+  <div class="inline">
+    <span class="err" id="saveMsg" style="margin:0"></span>
+    <button class="btn alt" id="discard">Discard changes</button>
+    <button class="btn" id="save">Save</button>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js"></script>
+<script>
+(function(){
+'use strict';
+
+var SUPABASE_URL = 'https://odrckirnjavfptlfygbo.supabase.co';
+var SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo';
+var PLAYER = 'https://app.padeja.com/kiosk-ads.html?club=';
+// Ready-made pages. "other" = any https address.
+var PRESETS = [
+  { page:'MemberBenefits.html', label:'Member benefits' },
+  { page:'bpc-partners.html', label:'Preferred partners' },
+  { page:'https://padeja.com/shop', label:'Padeja shop' },
+  { page:'padeja-display-brentwood.html', label:'Club feed (main display)' }
+];
+var PAGE_RE = /^(https:\/\/[^\s"'<>]+|[A-Za-z0-9][A-Za-z0-9._-]*\.html(\?[^\s"'<>]*)?)$/;
+
+var S = { access:null, clubs:[], clubId:null, slides:[], removed:[], dirty:false };
+var $ = function(id){ return document.getElementById(id); };
+function esc(v){ return String(v==null?'':v).replace(/[&<>"']/g,function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+
+async function api(method, path, body, extra, retried){
+  var headers = { apikey:SUPABASE_KEY, Authorization:'Bearer ' + (await PadejaConsole.token()), 'Content-Type':'application/json' };
+  if(extra) Object.keys(extra).forEach(function(k){ headers[k] = extra[k]; });
+  var res = await fetch(SUPABASE_URL + '/rest/v1/' + path, { method:method, headers:headers, body: body === undefined ? undefined : JSON.stringify(body) });
+  if(res.status === 401 && !retried){ await PadejaConsole.refresh(); return api(method, path, body, extra, true); }
+  if(!res.ok){ var t = await res.text(); throw new Error(res.status + ' ' + t); }
+  var ct = res.headers.get('content-type') || '';
+  return ct.indexOf('json') >= 0 ? res.json() : null;
+}
+
+// Super admins see every club; club managers only the clubs they run (the database enforces the same).
+async function loadClubs(){
+  var list = S.access.is_super_admin
+    ? (await api('GET','clubs?select=id,name&order=name&limit=2000') || [])
+    : (S.access.booking_clubs || []).map(function(c){ return { id:c.id, name:c.name }; });
+  var withSlides = {};
+  (await api('GET','kiosk_ad_slides?select=club_id').catch(function(){ return []; }) || []).forEach(function(r){ withSlides[r.club_id] = true; });
+  S.clubs = list.map(function(c){ return { id:c.id, name:c.name, has:!!withSlides[c.id] }; })
+    .sort(function(a,b){ return (b.has - a.has) || a.name.localeCompare(b.name); });
+}
+function pickClub(){
+  var has = function(id){ return id && S.clubs.some(function(c){ return c.id === id; }); };
+  var fromLink = new URLSearchParams(location.search).get('club'), last = null;
+  try{ last = localStorage.getItem('padeja.kioskAds.club'); }catch(e){}
+  if(has(fromLink)) return fromLink;
+  if(has(last)) return last;
+  return S.clubs[0].id;
+}
+function showClub(){
+  var c = S.clubs.filter(function(x){ return x.id === S.clubId; })[0];
+  document.title = 'Kiosk offers · ' + (c ? c.name : 'Padeja');
+  try{ localStorage.setItem('padeja.kioskAds.club', S.clubId); }catch(e){}
+  var u = new URL(location.href); u.searchParams.set('club', S.clubId); history.replaceState(null, '', u);
+  $('kioskLink').textContent = PLAYER + S.clubId;
+  $('preview').href = 'kiosk-ads.html?club=' + encodeURIComponent(S.clubId);
+  $('picsLink').href = 'club-ads.html?club=' + encodeURIComponent(S.clubId);
+}
+
+async function loadClub(){
+  var rows = await api('GET','kiosk_ad_slides?club_id=eq.' + S.clubId + '&select=id,kind,title,page,seconds,sort_order,active,starts_on,ends_on&order=sort_order,created_at');
+  S.slides = (rows || []).map(function(r){ return { id:r.id, kind:r.kind, title:r.title || '', page:r.page || '', seconds:r.seconds, active:r.active, starts:r.starts_on || '', ends:r.ends_on || '', isNew:false }; });
+  S.removed = []; setDirty(false); render();
+}
+
+function presetOf(page){ var p = PRESETS.filter(function(x){ return x.page === page; })[0]; return p ? p.page : 'other'; }
+function render(){
+  $('emptyCard').classList.toggle('hidden', S.slides.length > 0);
+  $('slides').innerHTML = S.slides.map(function(s, i){
+    var what;
+    if(s.kind === 'club_images'){
+      what = '<div class="field"><label>Shows</label><input value="Your advert pictures, each for its own seconds" disabled></div>' +
+             '<div class="field"><label>&nbsp;</label><span class="mini">Set on your tablet screens page.</span></div>';
+    } else {
+      var pre = presetOf(s.page);
+      what = '<div class="field"><label>Page</label><select data-i="' + i + '" data-f="preset">' +
+               PRESETS.map(function(p){ return '<option value="' + esc(p.page) + '"' + (pre === p.page ? ' selected' : '') + '>' + esc(p.label) + '</option>'; }).join('') +
+               '<option value="other"' + (pre === 'other' ? ' selected' : '') + '>Another web page…</option></select></div>' +
+             '<div class="field"><label>Address</label><input data-i="' + i + '" data-f="page" value="' + esc(s.page) + '" placeholder="https://example.com/offer"' + (pre === 'other' ? '' : ' disabled') + ' maxlength="500"></div>';
+    }
+    return '<div class="slide' + (s.active ? '' : ' off') + '">' +
+      '<div class="head"><span class="num">' + (i + 1) + '</span>' +
+        '<input data-i="' + i + '" data-f="title" value="' + esc(s.title) + '" maxlength="80" placeholder="Name (for you)" style="max-width:340px">' +
+        (s.isNew ? '<span class="pill">new</span>' : '') + '</div>' +
+      '<div class="grid">' + what +
+        (s.kind === 'club_images' ? '<div class="field"><label>&nbsp;</label></div>' : '<div class="field"><label>Seconds</label><input data-i="' + i + '" data-f="seconds" type="number" min="5" max="600" value="' + esc(s.seconds) + '"></div>') +
+        '<div class="field"><label>From</label><input data-i="' + i + '" data-f="starts" type="date" value="' + esc(s.starts) + '"></div>' +
+        '<div class="field"><label>Until</label><input data-i="' + i + '" data-f="ends" type="date" value="' + esc(s.ends) + '"></div>' +
+      '</div>' +
+      '<div class="tools">' +
+        '<label class="inline mini"><input type="checkbox" data-i="' + i + '" data-f="active"' + (s.active ? ' checked' : '') + '> Showing</label>' +
+        '<button class="btn alt sm" data-up="' + i + '"' + (i === 0 ? ' disabled' : '') + '>Move up</button>' +
+        '<button class="btn alt sm" data-down="' + i + '"' + (i === S.slides.length - 1 ? ' disabled' : '') + '>Move down</button>' +
+        (s.kind === 'page' && s.page ? '<a class="btn alt sm" style="text-decoration:none" target="_blank" rel="noopener" href="' + esc(s.page) + '">Open page</a>' : '') +
+        '<button class="btn danger sm" data-del="' + i + '">Remove</button>' +
+      '</div></div>';
+  }).join('');
+  updateLoopInfo();
+}
+function updateLoopInfo(){
+  var live = S.slides.filter(function(s){ return s.active; });
+  var pages = live.filter(function(s){ return s.kind === 'page'; });
+  var total = pages.reduce(function(a, s){ return a + (parseInt(s.seconds, 10) || 0); }, 0);
+  $('loopInfo').textContent = live.length ? live.length + ' slide' + (live.length > 1 ? 's' : '') + ' showing · pages take ' + total + 's a loop' + (live.length > pages.length ? ', plus your pictures' : '') : 'No slides showing';
+}
+function setDirty(v){ S.dirty = v; $('saveBar').classList.toggle('hidden', !v && !S.slides.length); $('save').disabled = !v; $('discard').disabled = !v; $('saveInfo').textContent = v ? 'Unsaved changes' : 'Everything is saved'; if(!v) $('saveMsg').textContent = ''; }
+
+function onInput(e){
+  var t = e.target, i = t.getAttribute('data-i'), f = t.getAttribute('data-f'); if(i === null || !f) return;
+  var s = S.slides[+i]; if(!s) return;
+  if(f === 'active'){ s.active = t.checked; setDirty(true); render(); return; }
+  if(f === 'preset'){
+    if(t.value === 'other'){ s.page = ''; if(PRESETS.some(function(x){ return x.label === s.title; })) s.title = ''; }
+    else { s.page = t.value; var p = PRESETS.filter(function(x){ return x.page === t.value; })[0]; if(p && (!s.title || PRESETS.some(function(x){ return x.label === s.title; }))) s.title = p.label; }
+    setDirty(true); render(); return;
+  }
+  s[f] = t.value.trim ? (f === 'title' ? t.value : t.value.trim()) : t.value; setDirty(true); updateLoopInfo();
+}
+function onClick(e){
+  var b = e.target.closest('button'); if(!b) return;
+  var up = b.getAttribute('data-up'), down = b.getAttribute('data-down'), del = b.getAttribute('data-del');
+  if(up !== null){ var i = +up; if(i > 0){ var t = S.slides[i]; S.slides[i] = S.slides[i-1]; S.slides[i-1] = t; setDirty(true); render(); } }
+  if(down !== null){ var j = +down; if(j < S.slides.length - 1){ var u = S.slides[j]; S.slides[j] = S.slides[j+1]; S.slides[j+1] = u; setDirty(true); render(); } }
+  if(del !== null){
+    var k = +del, s = S.slides[k];
+    if(!confirm('Remove "' + (s.title || 'this slide') + '"? It stops showing on the kiosk when you save.')) return;
+    if(!s.isNew) S.removed.push(s); S.slides.splice(k, 1); setDirty(true); render();
+  }
+}
+function add(kind){
+  if(S.slides.length >= 50){ $('saveMsg').textContent = 'A club can have up to 50 slides.'; return; }
+  if(kind === 'club_images' && S.slides.some(function(s){ return s.kind === 'club_images'; })){ $('saveMsg').textContent = 'Your advert pictures are already in the list.'; return; }
+  S.slides.push(kind === 'page'
+    ? { id:null, kind:'page', title:PRESETS[0].label, page:PRESETS[0].page, seconds:20, active:true, starts:'', ends:'', isNew:true }
+    : { id:null, kind:'club_images', title:'Advert pictures', page:'', seconds:10, active:true, starts:'', ends:'', isNew:true });
+  setDirty(true); render();
+}
+
+function row(s, i){
+  return { kind:s.kind, title:s.title.trim() || null, page:s.kind === 'page' ? s.page : null,
+    seconds:parseInt(s.seconds, 10), sort_order:i, active:s.active, starts_on:s.starts || null, ends_on:s.ends || null };
+}
+async function saveAll(){
+  for(var q = 0; q < S.slides.length; q++){
+    var s0 = S.slides[q], name = '"' + (s0.title || 'Slide ' + (q + 1)) + '": ', n = parseInt(s0.seconds, 10);
+    if(!(n >= 5 && n <= 600)){ $('saveMsg').textContent = name + 'seconds must be 5 to 600.'; return; }
+    if(s0.kind === 'page' && !PAGE_RE.test(s0.page)){ $('saveMsg').textContent = name + 'the address must start with https://'; return; }
+    if(s0.starts && s0.ends && s0.ends < s0.starts){ $('saveMsg').textContent = name + 'the end date is before the start date.'; return; }
+  }
+  $('save').disabled = true; $('discard').disabled = true; $('saveMsg').className = 'err'; $('saveMsg').textContent = 'Saving...';
+  try{
+    for(var i = 0; i < S.slides.length; i++){
+      var s = S.slides[i], r = row(s, i);
+      if(s.isNew){
+        r.club_id = S.clubId;
+        var made = await api('POST', 'kiosk_ad_slides', r, { Prefer:'return=representation' });
+        s.id = made[0].id; s.isNew = false;
+      } else {
+        await api('PATCH', 'kiosk_ad_slides?id=eq.' + s.id, r);
+      }
+    }
+    for(var k = 0; k < S.removed.length; k++) await api('DELETE', 'kiosk_ad_slides?id=eq.' + S.removed[k].id);
+    S.removed = []; setDirty(false); render();
+    $('saveMsg').className = 'err ok'; $('saveMsg').textContent = 'Saved. The kiosk picks this up at the end of its current loop.';
+  }catch(e){
+    $('saveMsg').className = 'err'; $('saveMsg').textContent = 'Could not save: ' + e.message + ' (nothing is lost: fix the problem and press Save again).';
+    $('save').disabled = false; $('discard').disabled = false;
+  }
+}
+
+async function enter(){
+  await loadClubs();
+  if(!S.clubs.length){ $('loadMsg').textContent = 'This account does not manage a club yet. Ask Padeja to add you.'; return; }
+  $('clubSel').innerHTML = S.clubs.map(function(c){ return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join('');
+  $('clubSel').disabled = S.clubs.length < 2;
+  $('clubCard').classList.remove('hidden');
+  S.clubId = pickClub(); $('clubSel').value = S.clubId; showClub();
+  $('appView').classList.remove('hidden'); await loadClub();
+}
+function wire(){
+  $('clubSel').onchange = async function(){
+    if(S.dirty && !confirm('You have unsaved changes for this club. Switch anyway and lose them?')){ $('clubSel').value = S.clubId; return; }
+    S.clubId = $('clubSel').value; showClub(); await loadClub();
+  };
+  $('slides').addEventListener('change', onInput);
+  $('slides').addEventListener('input', function(e){ if(e.target.tagName === 'INPUT' && e.target.type !== 'checkbox' && e.target.type !== 'date') onInput(e); });
+  $('slides').addEventListener('click', onClick);
+  $('addPage').onclick = function(){ add('page'); };
+  $('addPics').onclick = function(){ add('club_images'); };
+  $('save').onclick = saveAll;
+  $('discard').onclick = async function(){ if(confirm('Throw away your unsaved changes?')) await loadClub(); };
+  window.addEventListener('beforeunload', function(e){ if(S.dirty){ e.preventDefault(); e.returnValue = ''; } });
+}
+(async function boot(){
+  wire();
+  S.access = await PadejaConsole.require('kiosk-adverts');
+  try{ await enter(); }catch(e){ $('loadMsg').textContent = 'Could not load: ' + e.message; }
+})();
+})();
+</script>
+</body>
+</html>

@@ -48,6 +48,8 @@
     { id: 'clubmanager', href: 'clubmanager.html', label: 'Court booking', blurb: 'Courts, prices, bookings and members', open: function (a) { return has(a.booking_clubs); } },
     { id: 'club-ads', href: 'club-ads.html', label: 'Tablet screens', blurb: 'Pictures shown on your court tablets', open: function (a) { return isSA(a) || has(a.booking_clubs); },
       nav: function (a) { return !isSA(a) && has(a.booking_clubs); } },   // super-admins reach it under Devices
+    { id: 'kiosk-adverts', href: 'kiosk-adverts.html', label: 'Kiosk offers', blurb: 'Offers and partners on your clubhouse kiosk', open: function (a) { return isSA(a) || has(a.booking_clubs); },
+      nav: function (a) { return !isSA(a) && has(a.booking_clubs); } },   // super-admins reach it under Devices
     { id: 'store', href: 'storeadmin.html', label: 'Store', blurb: 'Products, orders and discounts', open: function (a) { return has(a.stores); } },
     { id: 'statements', href: 'statements.html', label: 'Statements', blurb: 'Income and payout statements', open: function (a) { return has(a.statement_accounts); } },
     { id: 'benefits', href: 'Benefitsadmin.html', label: 'Benefits', blurb: 'Member partner offers', open: isSA }
