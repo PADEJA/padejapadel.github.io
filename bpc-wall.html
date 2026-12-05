@@ -127,6 +127,17 @@ window.BPCGate = (function(){
   .empty{flex:1 1 auto;display:flex;align-items:center;justify-content:center;
     font-size:2vh;font-weight:600;color:var(--muted2);}
 
+  /* Spare square when the kiosk shows 3 or 5 chosen courts: the club's advert */
+  .card.adcard{padding:0;}
+  .card.adcard::before{display:none;}
+  .adslot{position:absolute;inset:0;overflow:hidden;background:#000;border-radius:1.2vh;}
+  .adslot img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+  .adslot iframe{position:absolute;left:0;top:0;width:1920px;height:1080px;border:0;transform-origin:0 0;pointer-events:none;}
+  .adbrand{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1.4vh;background:var(--card);}
+  .adbrand .logo{font-size:5vh;font-weight:900;letter-spacing:.35em;color:var(--teal);}
+  .adbrand .tag{font-size:1.8vh;font-weight:800;letter-spacing:.3em;color:var(--muted);}
+  .adbrand .sub{font-size:1.6vh;font-weight:700;color:var(--muted2);letter-spacing:.08em;text-transform:uppercase;}
+
   #offline{position:fixed;bottom:1vh;right:1.4vw;font-size:1.5vh;color:var(--red);opacity:.85;}
 </style>
 </head>
@@ -152,8 +163,22 @@ window.BPCGate = (function(){
   var COLS_N = parseInt(qs.get("cols") || "3", 10) || 3;   // 3 columns suits the video cards; use ?cols=2 for larger score-only panels
   var STALE_MIN = 180;
 
+  // ?show=1,3,5 : only those courts (the kiosk's Live courts picker). The layout follows how many: 1 full screen,
+  // 2 side by side, 3 or 4 in a 2x2, 5 or 6 in a 3x2. A spare square (3 or 5 courts) shows the club's advert:
+  // its uploaded ads (club-ads.html), else the page in ?ad= (https only), else a Padeja panel.
+  var SHOW = (qs.get("show") || "").split(",").map(function(v){ return parseInt(v, 10); })
+    .filter(function(n, i, a){ return n >= 1 && n <= 12 && a.indexOf(n) === i; });
+  var PICKED = SHOW.length > 0;
+  if (!PICKED) { for (var i = 1; i <= COURTS; i++) SHOW.push(i); }
+  var AD_URL = /^https:\/\//.test(qs.get("ad") || "") ? qs.get("ad") : "";
+  var CLUB_ID = qs.get("club") || "1abeb6cf-300c-4923-ad3d-2f8c7fdee363";   // Brentwood Padel Club
+  var LAYOUT = { 1:[1,1], 2:[2,1], 3:[2,2], 4:[2,2], 5:[3,2], 6:[3,2] };
+  var shape = PICKED ? LAYOUT[SHOW.length] : null;
+
   var grid = document.getElementById("grid");
-  grid.style.gridTemplateColumns = "repeat(" + COLS_N + ",1fr)";
+  grid.style.gridTemplateColumns = "repeat(" + (shape ? shape[0] : COLS_N) + ",1fr)";
+  if (shape) grid.style.gridTemplateRows = "repeat(" + shape[1] + ",1fr)";
+  if (PICKED) document.querySelector("header .sub").textContent = (SHOW.length === 1 ? "Court " : "Courts ") + SHOW.join(" · ");
 
   function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;"}[c];}); }
   function num(v,d){ return (v==null||v==="")?d:v; }
@@ -166,13 +191,53 @@ window.BPCGate = (function(){
 
   // Build the cards once; polls fill them in.
   var cards = {};
-  for (var n=1; n<=COURTS; n++){
+  SHOW.forEach(function(n){
     var c = document.createElement("div"); c.className="card";
     c.innerHTML =
       '<div class="chead"><div class="cname">Court '+n+'</div><div class="badge idle" data-badge>—</div></div>'
       + '<div class="stage"><div class="video" data-video></div><div class="panel" data-panel></div></div>';
     grid.appendChild(c);
     cards[n] = { card:c, badge:c.querySelector("[data-badge]"), video:c.querySelector("[data-video]"), panel:c.querySelector("[data-panel]") };
+  });
+  if (shape) {
+    for (var spare = shape[0] * shape[1] - SHOW.length; spare > 0; spare--) {
+      var a = document.createElement("div"); a.className = "card adcard";
+      a.innerHTML = '<div class="adslot" data-ad></div>';
+      grid.appendChild(a);
+      showAds(a.querySelector("[data-ad]"));
+    }
+  }
+
+  /* ---------- advert square ---------- */
+  function showAds(slot){
+    fetch(SUPA + "/rest/v1/club_ads?club_id=eq." + encodeURIComponent(CLUB_ID) + "&select=image_path,seconds&order=sort_order,created_at",
+          { headers:{ apikey:ANON, Authorization:"Bearer "+ANON } })
+      .then(function(r){ return r.ok ? r.json() : []; })
+      .catch(function(){ return []; })
+      .then(function(ads){
+        if (Array.isArray(ads) && ads.length) rotateAds(slot, ads);
+        else if (AD_URL) frameAd(slot, AD_URL);
+        else slot.innerHTML = '<div class="adbrand"><div class="logo">PADEJA</div><div class="tag">PLAY · CONNECT · COMPETE</div><div class="sub">Download the Padeja app</div></div>';
+      });
+  }
+  function rotateAds(slot, ads){
+    var i = 0, img = document.createElement("img"); img.alt = "";
+    slot.innerHTML = ""; slot.appendChild(img);
+    (function next(){
+      var ad = ads[i++ % ads.length];
+      img.src = SUPA + "/storage/v1/object/public/club-ads/" + String(ad.image_path).split("/").map(encodeURIComponent).join("/");
+      setTimeout(next, Math.max(3, Math.min(120, ad.seconds || 10)) * 1000);
+    })();
+  }
+  function frameAd(slot, url){
+    // the page is laid out as on a 1920x1080 screen, then shrunk to fit the square
+    var f = document.createElement("iframe"); f.src = url; f.title = "Advertisement"; f.setAttribute("scrolling", "no");
+    slot.innerHTML = ""; slot.appendChild(f);
+    function fit(){
+      var k = Math.min(slot.clientWidth / 1920, slot.clientHeight / 1080);
+      f.style.transform = "translate(" + ((slot.clientWidth - 1920 * k) / 2) + "px," + ((slot.clientHeight - 1080 * k) / 2) + "px) scale(" + k + ")";
+    }
+    fit(); window.addEventListener("resize", fit);
   }
 
   function scoreCell(val, cls){ return '<div class="cell '+(cls||'')+'">'+esc(val)+'</div>'; }
@@ -271,7 +336,7 @@ window.BPCGate = (function(){
 
   function poll(){
     var jobs=[];
-    for(var n=1;n<=COURTS;n++){ jobs.push(pollScoreOne(n)); pollStreamOne(n); }
+    SHOW.forEach(function(n){ jobs.push(pollScoreOne(n)); pollStreamOne(n); });
     Promise.all(jobs).then(function(res){
       document.getElementById("offline").textContent = res.some(Boolean) ? "" : "reconnecting…";
     });
