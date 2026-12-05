@@ -245,8 +245,58 @@ window.BPCGate = (function(){
 
   function scoreCell(val, cls){ return '<div class="cell '+(cls||'')+'">'+esc(val)+'</div>'; }
 
+  /* ---------- steady live player ----------
+     Keeps a YouTube live feed playing through network hiccups instead of reloading it. Through the YouTube
+     player API it nudges a paused or stopped player back to play, and after a long stall jumps to the live
+     edge. Only if the player stays stuck for about a minute is the video reloaded, as a last resort. */
+  var SteadyYT = (function(){
+    var api = null;
+    function loadApi(){
+      if(api) return api;
+      api = new Promise(function(res){
+        if(window.YT && window.YT.Player) return res();
+        var prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function(){ if(prev){ try{ prev(); }catch(e){} } res(); };
+        var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.async = true;
+        s.onerror = function(){ api = null; };
+        document.head.appendChild(s);
+      });
+      return api;
+    }
+    function src(embed){
+      // the player API only talks to www.youtube.com; the relay hands out youtube.com/embed/... addresses
+      embed = String(embed).replace(/^https?:\/\/(m\.)?youtube\.com\//i, "https://www.youtube.com/");
+      return embed + (embed.indexOf("?")>-1 ? "&" : "?")
+        + "autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
+    }
+    function attach(iframe){
+      loadApi().then(function(){
+        if(!iframe.isConnected) return;
+        var timer = null, kicks = 0, p;
+        function later(fn, ms){ clearTimeout(timer); timer = setTimeout(function(){ if(iframe.isConnected) fn(); }, ms); }
+        function kick(){
+          if(++kicks > 6){ clearTimeout(timer); var fresh = iframe.cloneNode(false); iframe.parentNode.replaceChild(fresh, iframe); attach(fresh); return; }   // stuck for ~1 min: a fresh player for this video
+          try{ p.mute(); p.playVideo(); }catch(e){}
+          later(kick, 10000);                                              // still not playing in 10 s: again
+        }
+        function toLive(){ try{ var d = p.getDuration(); if(d > 0) p.seekTo(d, true); p.playVideo(); }catch(e){} later(kick, 10000); }
+        p = new YT.Player(iframe, { events: {
+          onReady: function(){ try{ p.mute(); p.playVideo(); }catch(e){} },
+          onStateChange: function(e){
+            var S = YT.PlayerState;
+            if(e.data === S.PLAYING){ kicks = 0; clearTimeout(timer); }
+            else if(e.data === S.BUFFERING){ later(toLive, 12000); }       // long stall: catch up to live
+            else { later(kick, 1500); }                                    // paused, ended, cued or unstarted
+          },
+          onError: function(){ later(kick, 5000); }
+        }});
+      });
+    }
+    return { src: src, attach: attach };
+  })();
+
   /* ---------- camera (from court_streams; only when a stream is live) ---------- */
-  var camEmbed = {};
+  var camEmbed = {}, camMiss = {};
   function setCam(n, embed){
     var slot = cards[n]; if(!slot) return;
     if(!embed){
@@ -255,8 +305,8 @@ window.BPCGate = (function(){
     }
     if(embed===camEmbed[n]) return;   // same stream already playing — don't reload
     camEmbed[n]=embed;
-    var src = embed + (embed.indexOf("?")>-1 ? "&" : "?") + "autoplay=1&mute=1&playsinline=1&rel=0";
-    slot.video.innerHTML = '<iframe src="'+src+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Court '+n+' camera"></iframe>';
+    slot.video.innerHTML = '<iframe src="'+SteadyYT.src(embed)+'" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="Court '+n+' camera"></iframe>';
+    SteadyYT.attach(slot.video.querySelector("iframe"));
     slot.video.className="video on"; slot.card.classList.add("hasvideo");
   }
   function pollStreamOne(n){
@@ -265,7 +315,14 @@ window.BPCGate = (function(){
     var url = SUPA + "/functions/v1/court-stream?court=" + n + "&code=" + encodeURIComponent(BPCGate.get());
     return fetch(url, { headers:{ apikey:ANON, Authorization:"Bearer "+ANON } })
       .then(function(r){ if(r.status===401||r.status===403){ BPCGate.showOverlay().then(function(){ pollStreamOne(n); }); return null; } return r.json(); })
-      .then(function(d){ if(!d) return; setCam(n, (d && d.embed_url) ? d.embed_url : null); })
+      .then(function(d){
+        if(!d) return;
+        if(d.embed_url){ camMiss[n]=0; setCam(n, d.embed_url); return; }
+        // Only remove a playing feed once the relay twice says no stream is running. A slow or failed answer
+        // (busy network, relay_error, proxy_error) keeps the video that is already playing.
+        if(d.status === "none" && (camMiss[n] = (camMiss[n]||0) + 1) >= 2) setCam(n, null);
+        else if(!camEmbed[n]) setCam(n, null);
+      })
       .catch(function(){});
   }
 

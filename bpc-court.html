@@ -240,11 +240,62 @@ var COURT_SPONSORS = {
       '<div class="ph"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M23 7l-7 5 7 5V7z"></path><rect x="1" y="5" width="15" height="14" rx="2" ry="2"></rect></svg><div class="t">' + esc(msg || "Camera unavailable") + '</div></div>';
     currentEmbed = null;
   }
+  /* Steady live player: keeps the YouTube live feed playing through network hiccups instead of reloading it.
+     Through the YouTube player API it nudges a paused or stopped player back to play, and after a long stall
+     jumps to the live edge. Only if it stays stuck for about a minute is the video reloaded, as a last resort. */
+  var SteadyYT = (function(){
+    var api = null;
+    function loadApi(){
+      if(api) return api;
+      api = new Promise(function(res){
+        if(window.YT && window.YT.Player) return res();
+        var prev = window.onYouTubeIframeAPIReady;
+        window.onYouTubeIframeAPIReady = function(){ if(prev){ try{ prev(); }catch(e){} } res(); };
+        var s = document.createElement("script"); s.src = "https://www.youtube.com/iframe_api"; s.async = true;
+        s.onerror = function(){ api = null; };
+        document.head.appendChild(s);
+      });
+      return api;
+    }
+    function src(embed){
+      // the player API only talks to www.youtube.com; the relay hands out youtube.com/embed/... addresses
+      embed = String(embed).replace(/^https?:\/\/(m\.)?youtube\.com\//i, "https://www.youtube.com/");
+      return embed + (embed.indexOf("?")>-1 ? "&" : "?")
+        + "autoplay=1&mute=1&playsinline=1&rel=0&enablejsapi=1&origin=" + encodeURIComponent(location.origin);
+    }
+    function attach(iframe){
+      loadApi().then(function(){
+        if(!iframe.isConnected) return;
+        var timer = null, kicks = 0, p;
+        function later(fn, ms){ clearTimeout(timer); timer = setTimeout(function(){ if(iframe.isConnected) fn(); }, ms); }
+        function kick(){
+          if(++kicks > 6){ clearTimeout(timer); var fresh = iframe.cloneNode(false); iframe.parentNode.replaceChild(fresh, iframe); attach(fresh); return; }   // stuck for ~1 min: a fresh player for this video
+          try{ p.mute(); p.playVideo(); }catch(e){}
+          later(kick, 10000);                                              // still not playing in 10 s: again
+        }
+        function toLive(){ try{ var d = p.getDuration(); if(d > 0) p.seekTo(d, true); p.playVideo(); }catch(e){} later(kick, 10000); }
+        p = new YT.Player(iframe, { events: {
+          onReady: function(){ try{ p.mute(); p.playVideo(); }catch(e){} },
+          onStateChange: function(e){
+            var S = YT.PlayerState;
+            if(e.data === S.PLAYING){ kicks = 0; clearTimeout(timer); }
+            else if(e.data === S.BUFFERING){ later(toLive, 12000); }       // long stall: catch up to live
+            else { later(kick, 1500); }                                    // paused, ended, cued or unstarted
+          },
+          onError: function(){ later(kick, 5000); }
+        }});
+      });
+    }
+    return { src: src, attach: attach };
+  })();
+
+  var camMiss = 0;
   function camShow(embed){
     if(embed === currentEmbed) return;   // same stream already playing - don't reload
     currentEmbed = embed;
     document.getElementById("feed").innerHTML =
-      '<iframe src="' + esc(embed) + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Court ' + COURT + ' camera"></iframe>';
+      '<iframe src="' + esc(SteadyYT.src(embed)) + '" allow="autoplay; encrypted-media; fullscreen" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="Court ' + COURT + ' camera"></iframe>';
+    SteadyYT.attach(document.querySelector("#feed iframe"));
   }
   function syncCam(){
     if(DEMO){ camPlaceholder("Demo mode"); return; }
@@ -256,8 +307,11 @@ var COURT_SPONSORS = {
       })
       .then(function(d){
         if(!d) return;
-        if(d && d.embed_url){ camShow(d.embed_url); }
-        else { camPlaceholder(d && d.status === "pending" ? "Starting camera\u2026" : "Camera unavailable"); }
+        if(d && d.embed_url){ camMiss = 0; camShow(d.embed_url); return; }
+        // Keep a playing feed through a slow or failed answer (busy network, relay_error, proxy_error);
+        // remove it only once the relay twice says no stream is running.
+        if(currentEmbed && !(d.status === "none" && ++camMiss >= 2)) return;
+        camPlaceholder(d && d.status === "pending" ? "Starting camera\u2026" : "Camera unavailable");
       })
       .catch(function(){ if(!currentEmbed) camPlaceholder("Reconnecting\u2026"); });
   }
