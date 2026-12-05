@@ -132,6 +132,8 @@ The list starts on **People with admin access**. Choose **Everyone** to search a
 **To add a new admin page:** load supabase-js and `padeja-console.js`, add one line to `APPS` in
 `padeja-console.js`, and start the page with `await PadejaConsole.require('your-id')`.
 
+**After changing `padeja-console.js`,** change the `?v=` date where every admin page loads it (search the pages for `padeja-console.js?v=`). Browsers keep that file for up to 4 hours, so without a new `?v=` people get new pages with the old menu: duplicated menu items, or a blank page with a new console.
+
 **Permissions live in the database**, not in these pages. The menu only hides things.
 
 **Database and server code** is in the private repository `PADEJA/padeja-admin-backend`, along with

@@ -238,7 +238,10 @@
   // ---------------- entry point ----------------
   async function require_(appId) {
     var app = appById(appId);
-    if (!app) throw new Error('unknown console: ' + appId);
+    if (!app) {   // the page is newer than this file: a copy kept by the browser
+      gate('<p>This page has just been updated.</p><p><button type="button" onclick="location.reload()">Refresh</button></p>');
+      return new Promise(function () {});
+    }
     forget(OLD_KEYS);
     gate('<p>Checking your sign-in…</p>');
     var access = null, notice = urlError;
