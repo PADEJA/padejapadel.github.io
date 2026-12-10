@@ -118,6 +118,7 @@
       <button data-view="kiosks">Kiosks</button>
       <button data-href="club-ads.html">Tablet screens</button>
       <button data-href="kiosk-adverts.html">Kiosk offers</button>
+      <button data-href="swift-court.html" id="swiftTab" class="hidden">Swift Court</button>
     </div>
     <div class="err" id="loadMsg"></div>
 
@@ -1500,6 +1501,8 @@ function wire(){
 (async function boot(){
   wire();
   S.access = await PJ.require('home');
+  // shown only to accounts the database lists for Swift Court
+  if(S.access.is_super_admin) PJ.sb.rpc('court_video_admin').then(function(r){ if(r.data === true) $('swiftTab').classList.remove('hidden'); });
   $('appView').classList.remove('hidden');
   renderHome(); route();
 })();

@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="robots" content="noindex" />
+<title>Padeja - Swift Court</title>
+<link rel="icon" type="image/png" sizes="32x32" href="padeja-icon-32.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;600;700;800;900&display=swap">
+<style>
+  /* Tokens: DESIGN.md section 8 (web). Do not add colours here; add them to DESIGN.md first. */
+  :root{
+    color-scheme:dark;
+    --bg:#0A1624; --card:#162035; --border:#1E3050; --deep:#0D1B2E;
+    --brand:#3BC8F5; --secondary:#8AA4C0; --tertiary:#5A7A99; --text:#FFFFFF;
+    --win:#3DE39E; --loss:#F56040; --draw:#F5B83D; --danger:#E24B4A;
+    --radius:12px; --radius-lg:14px; --radius-sm:10px;
+    --body:"Hanken Grotesk",system-ui,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:var(--body);min-height:100vh;-webkit-font-smoothing:antialiased}
+  button,input,select{font-family:inherit;font-size:14px}
+  button{cursor:pointer}
+  a{color:var(--brand)}
+  .hidden{display:none !important}
+  .wrap{max-width:1000px;margin:0 auto;padding:22px}
+  h1{font-size:24px;font-weight:900;margin-bottom:14px}
+  .nav{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
+  .nav a{background:var(--card);color:var(--secondary);border:1px solid var(--border);border-radius:999px;padding:8px 16px;font-weight:700;text-decoration:none}
+  .nav a.on{background:var(--brand);color:#000;border-color:var(--brand)}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius-lg);padding:18px;margin-bottom:16px}
+  .card h2{font-size:16px;font-weight:800;margin-bottom:4px}
+  .card h3{font-size:14px;font-weight:800;margin:18px 0 8px}
+  .sub{color:var(--secondary);font-size:13px;margin-bottom:14px;line-height:1.45;overflow-wrap:anywhere}
+  .btn{background:var(--brand);color:#000;border:0;border-radius:var(--radius-sm);padding:10px 16px;font-weight:700;min-height:42px}
+  .btn.alt{background:transparent;color:var(--text);border:1px solid var(--border)}
+  .btn.danger{background:transparent;color:var(--loss);border:1px solid var(--danger)}
+  .btn.sm{min-height:34px;padding:6px 12px;font-size:13px}
+  .btn:disabled{opacity:.5;cursor:default}
+  .row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+  .field label,.label{display:block;font-size:11px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--secondary);margin-bottom:6px}
+  input,select{background:var(--deep);color:var(--text);border:1px solid var(--border);border-radius:var(--radius-sm);padding:10px 12px;min-height:42px}
+  input[type=checkbox]{min-height:0;accent-color:var(--brand)}
+  input[type=color]{padding:4px;width:80px}
+  input.short{width:90px}
+  .check{display:flex;gap:8px;align-items:center;min-height:42px;font-weight:600;font-size:13px}
+  #code{width:170px;text-transform:uppercase;letter-spacing:.14em;font-weight:800;font-size:17px}
+  #club{min-width:260px}
+  .msg{font-size:14px;font-weight:600;min-height:20px;margin-top:10px;color:var(--loss)}
+  .msg.ok{color:var(--win)}
+  .scroll{overflow-x:auto}
+  table{width:100%;border-collapse:collapse;min-width:640px}
+  th{text-align:left;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--secondary);padding:8px 10px}
+  td{padding:10px;border-top:1px solid var(--border);vertical-align:middle}
+  tr.picked td{background:var(--deep)}
+  .pill{display:inline-block;border-radius:6px;padding:3px 10px;font-size:12px;font-weight:800;color:#000;background:var(--win);white-space:nowrap}
+  .pill.bad{background:var(--loss)}
+  .pill.wait{background:var(--draw)}
+  .foot{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;margin-top:16px}
+  code{background:var(--deep);border-radius:6px;padding:2px 6px;font-size:12px;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="nav">
+    <a href="padeja-admin.html#tablets">Tablets</a>
+    <a href="padeja-admin.html#updates">App updates</a>
+    <a href="padeja-admin.html#pins">Staff PIN</a>
+    <a href="padeja-admin.html#kiosks">Kiosks</a>
+    <a href="club-ads.html">Tablet screens</a>
+    <a href="kiosk-adverts.html">Kiosk offers</a>
+    <a class="on" href="swift-court.html" aria-current="page">Swift Court</a>
+  </div>
+  <h1>Swift Court</h1>
+  <div class="msg" id="loadMsg" role="status"></div>
+
+  <div id="app" class="hidden">
+    <form class="card" id="linkForm">
+      <h2>Link a new Court Swift Connector</h2>
+      <p class="sub">Plug the connector in at the club. Its set-up page (https://&lt;connector address&gt;:8443/setup) shows a code.</p>
+      <p class="sub">Linking adds a Swift Court tile to that club's TVs. They need the kiosk update first, or the tile will not open.</p>
+      <div class="row">
+        <div class="field"><label for="code">Code on the connector</label><input id="code" maxlength="7" placeholder="ABC-123" autocomplete="off" required></div>
+        <div class="field"><label for="club">Club</label><select id="club" required></select></div>
+        <button class="btn" id="link">Link to club</button>
+      </div>
+      <div class="msg" id="linkMsg" role="status"></div>
+    </form>
+
+    <div class="card">
+      <h2>Court Swift Connectors</h2>
+      <p class="sub" id="boxSub"></p>
+      <div class="scroll"><table>
+        <thead><tr><th>Status</th><th>Club</th><th>Local address</th><th>Pictures</th><th>Version</th><th>Last seen</th><th></th></tr></thead>
+        <tbody id="boxes"></tbody>
+      </table></div>
+    </div>
+
+    <form class="card hidden" id="settings" autocomplete="off">
+      <h2 id="settingsTitle">Settings</h2>
+      <p class="sub" id="syncNote"></p>
+
+      <div class="row">
+        <div class="field"><label for="source">Cameras are connected</label>
+          <select id="source"><option value="nvr">Through a recorder (NVR)</option><option value="direct">Directly</option></select></div>
+      </div>
+
+      <div id="nvrBlock">
+        <h3>Recorder</h3>
+        <div class="row" id="nvr"></div>
+      </div>
+
+      <h3>Courts</h3>
+      <datalist id="courtNames"></datalist>
+      <div class="scroll"><table>
+        <thead id="courtHead"></thead>
+        <tbody id="courts"></tbody>
+      </table></div>
+      <button class="btn alt sm" type="button" id="addCourt">+ Add a camera</button>
+
+      <h3>Club screens</h3>
+      <div class="row">
+        <div class="field"><label for="screens">Networks allowed to watch</label><input id="screens" size="34" placeholder="192.168.1.0/24"></div>
+        <div class="field"><label for="accent">Club colour</label><input id="accent" type="color"></div>
+      </div>
+
+      <h3>Software</h3>
+      <p class="sub" id="softNote" role="status"></p>
+      <datalist id="versions"></datalist>
+      <div class="row">
+        <div class="field"><label for="version">Version to install</label><input id="version" list="versions" size="10" placeholder="0.3.1" autocomplete="off"></div>
+        <button class="btn alt" type="button" id="update">Update this connector</button>
+        <button class="btn alt" type="button" id="updateAll">Update all connectors</button>
+      </div>
+      <div class="msg" id="updateMsg" role="status"></div>
+
+      <h3>At the club</h3>
+      <p class="sub">User names and passwords for the recorder or cameras are typed on the connector's own set-up page and never sent to Padeja. A new address needs its password typed there.</p>
+      <p class="sub">Set-up page (opens only inside the club): <code id="setupAddress"></code></p>
+      <p class="sub" id="tvNote"></p>
+
+      <div class="foot">
+        <button class="btn danger" type="button" id="unlink">Unlink connector</button>
+        <button class="btn" id="save">Send to connector</button>
+      </div>
+      <div class="msg" id="saveMsg" role="status"></div>
+    </form>
+  </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="padeja-console.js?v=2026-12-05b"></script>
+<script>
+(function () {
+  'use strict';
+  var $ = function (id) { return document.getElementById(id); };
+  var MAKES = [['hikvision', 'Hikvision / HiLook'], ['dahua', 'Dahua / Amcrest'], ['reolink', 'Reolink'], ['uniview', 'Uniview'], ['tplink', 'TP-Link camera'], ['custom', 'Other (type the paths)']];
+  var BLANK = { club: { name: 'Swift Court', accent: '#34D6C6' }, screens: ['192.168.0.0/16'], source: 'nvr', courts: [] };
+  var S = { boxes: [], picked: null, draft: null, dirty: false };
+  var RELEASES_API = 'https://api.github.com/repos/PADEJA/swift-court-releases/releases?per_page=30';   // fills the version list
+  var db;
+
+  function el(tag, text, className) {
+    var node = document.createElement(tag);
+    if (text != null) node.textContent = text;
+    if (className) node.className = className;
+    return node;
+  }
+  function say(id, text, good) {
+    $(id).textContent = text || '';
+    $(id).className = good ? 'msg ok' : 'msg';
+  }
+  function plain(error) {
+    if (error.code === 'PGRST202') return 'Swift Court is not switched on in the database yet (db/court_video_phase1.sql).';
+    return error.message || 'Something went wrong. Check your connection.';
+  }
+  async function call(request) {
+    var r = await request;
+    if (r.error) throw r.error;
+    return r.data;
+  }
+  function copy(value) { return JSON.parse(JSON.stringify(value)); }
+
+  // A connector calls in every minute: silent for three means offline.
+  function online(box) { return Date.now() - Date.parse(box.last_seen_at) < 3 * 60000; }
+  function ago(when) {
+    var mins = Math.round((Date.now() - Date.parse(when)) / 60000);
+    if (mins < 2) return 'just now';
+    if (mins < 120) return mins + ' minutes ago';
+    if (mins < 2880) return Math.round(mins / 60) + ' hours ago';
+    return Math.round(mins / 1440) + ' days ago';
+  }
+  function picked() { return S.boxes.filter(function (b) { return b.id === S.picked; })[0]; }
+  function waiting(box) { return box.wanted && box.wanted_rev > (box.reported.applied_rev || 0); }
+
+  function drawBoxes() {
+    var body = $('boxes');
+    body.textContent = '';
+    var linked = S.boxes.filter(function (b) { return b.club_id; });
+    var spare = S.boxes.length - linked.length;
+    $('boxSub').textContent = (linked.length ? '' : 'No connector is linked yet. ') +
+      (spare ? spare + ' connector' + (spare > 1 ? 's are' : ' is') + ' waiting to be linked with the code on the set-up page.' : '');
+    linked.forEach(function (b) {
+      var row = el('tr', null, b.id === S.picked ? 'picked' : '');
+      var state = el('td');
+      state.appendChild(el('span', online(b) ? 'ONLINE' : 'OFFLINE', online(b) ? 'pill' : 'pill bad'));
+      row.appendChild(state);
+      row.appendChild(el('td', b.club_name));
+      row.appendChild(el('td', b.reported.local_ip || ''));
+      var courts = b.reported.courts || [];
+      var live = courts.filter(function (c) { return c.online; }).length;
+      row.appendChild(el('td', online(b) ? live + ' of ' + courts.length : String(courts.length)));
+      row.appendChild(el('td', b.reported.version || ''));
+      row.appendChild(el('td', ago(b.last_seen_at)));
+      var open = el('button', 'Settings', 'btn alt sm');
+      open.type = 'button';
+      open.onclick = function () { pick(b.id); };
+      var cell = el('td');
+      cell.appendChild(open);
+      row.appendChild(cell);
+      body.appendChild(row);
+    });
+  }
+
+  // The lines that change by themselves: whether the connector has the latest settings, and the pictures.
+  function drawStatus() {
+    var box = picked();
+    if (!box) return;
+    var r = box.reported;
+    $('syncNote').textContent = waiting(box) ? 'Sent. Waiting for the connector to pick it up, usually within a minute.'
+      : r.apply_error ? 'The connector refused the last change: ' + r.apply_error
+      : 'This is what the connector has now.';
+    var base = r.local_ip ? 'https://' + r.local_ip + ':' + (r.https_port || 8443) : '';
+    $('setupAddress').textContent = base ? base + '/setup' : 'not reported yet';
+    var asked = box.target_version && box.target_rev > (r.update_rev || 0);
+    $('softNote').textContent = 'Running version ' + (r.version || 'unknown') + '. ' +
+      (asked ? 'Asked to install ' + box.target_version + '; it restarts the screens for a few seconds when it does.'
+        : r.update_error || (r.can_update === false ? 'This connector is not set up to update itself.' : ''));
+    $('tvNote').textContent = box.on_tvs ? 'Club TVs: the Swift Court tile is on the ' + box.tv_name + ' TVs. Nothing to copy.'
+      : box.tv_name ? 'Club TVs: the Swift Court tile appears once the connector has reported its address.'
+      : 'Club TVs: no TV set-up has this club\'s name, so no tile was added.';
+    Array.prototype.forEach.call($('courts').querySelectorAll('[data-state]'), function (cell) {
+      var number = Number(cell.getAttribute('data-state'));
+      var court = (r.courts || []).filter(function (c) { return c.number === number; })[0];
+      var pill = !court ? ['NOT SENT YET', 'wait'] : !online(box) ? ['OFFLINE', 'wait']
+        : court.state !== 'ok' ? [court.state.toUpperCase(), 'wait'] : court.online ? ['PICTURE', ''] : ['NO PICTURE', 'bad'];
+      cell.textContent = '';
+      cell.appendChild(el('span', pill[0], 'pill ' + pill[1]));
+    });
+  }
+
+  function touched() { S.dirty = true; say('saveMsg', ''); }
+
+  function input(value, set, attributes) {
+    var node = el('input');
+    Object.keys(attributes || {}).forEach(function (k) { node.setAttribute(k, attributes[k]); });
+    node.value = value == null ? '' : value;
+    node.oninput = function () { set(node.value); touched(); };
+    return node;
+  }
+  function field(label, control) {
+    var box = el('div', null, 'field');
+    var tag = el('label', label);
+    control.id = control.id || 'f' + Math.random().toString(36).slice(2, 8);
+    tag.htmlFor = control.id;
+    box.appendChild(tag);
+    box.appendChild(control);
+    return box;
+  }
+
+  // make, address, port, encrypted, and the paths for "Other"
+  function deviceControls(device, throughNvr) {
+    var make = el('select');
+    MAKES.forEach(function (m) { if (!throughNvr || m[0] !== 'tplink') make.appendChild(new Option(m[1], m[0])); });
+    make.value = device.make || 'hikvision';
+    make.onchange = function () { device.make = make.value; touched(); drawForm(); };
+    var secure = el('input');
+    secure.type = 'checkbox';
+    secure.checked = Boolean(device.tls);
+    secure.onchange = function () {
+      device.tls = secure.checked;
+      if (device.port === (secure.checked ? 554 : 322)) device.port = secure.checked ? 322 : 554;
+      touched();
+      drawForm();
+    };
+    var check = el('label', null, 'check');
+    check.appendChild(secure);
+    check.appendChild(document.createTextNode('Encrypted'));
+    var list = [
+      ['Make', make],
+      ['Address', input(device.host, function (v) { device.host = v.trim(); }, { placeholder: '192.168.50.2' })],
+      ['Port', input(device.port, function (v) { device.port = Number(v); }, { type: 'number', class: 'short' })],
+      ['Link', check]
+    ];
+    if (device.make === 'custom') {
+      list.push(['Main stream path', input(device.mainPath, function (v) { device.mainPath = v; })]);
+      list.push(['Small stream path', input(device.subPath, function (v) { device.subPath = v; })]);
+    }
+    return list;
+  }
+
+  function drawForm() {
+    var d = S.draft;
+    var nvr = d.source === 'nvr';
+    $('source').value = d.source;
+    $('nvrBlock').classList.toggle('hidden', !nvr);
+    $('nvr').textContent = '';
+    if (nvr) {
+      d.nvr = d.nvr || { make: 'hikvision', host: '', port: 554, tls: false };
+      deviceControls(d.nvr, true).forEach(function (pair) {
+        $('nvr').appendChild(pair[1].tagName === 'LABEL' ? pair[1] : field(pair[0], pair[1]));
+      });
+    }
+    var head = el('tr');
+    ['Camera', 'Court'].concat(nvr ? ['Recorder channel'] : ['Make, address, port'], ['Picture', '']).forEach(function (h) { head.appendChild(el('th', h)); });
+    $('courtHead').textContent = '';
+    $('courtHead').appendChild(head);
+
+    var body = $('courts');
+    body.textContent = '';
+    d.courts.forEach(function (c, i) {
+      var row = el('tr');
+      var cell = function (content) { var td = el('td'); if (content) td.appendChild(content); row.appendChild(td); return td; };
+      cell(document.createTextNode('Camera ' + c.number));
+      cell(input(c.name, function (v) { c.name = v; }, { list: 'courtNames', maxlength: 40, 'aria-label': 'Court for camera ' + c.number }));
+      if (nvr) {
+        cell(input(c.channel, function (v) { c.channel = Number(v); }, { type: 'number', class: 'short', 'aria-label': 'Channel for camera ' + c.number }));
+      } else {
+        var wrap = el('div', null, 'row');
+        deviceControls(c, false).forEach(function (pair) {
+          if (!pair[1].getAttribute('aria-label')) pair[1].setAttribute('aria-label', pair[0] + ' for camera ' + c.number);
+          wrap.appendChild(pair[1]);
+        });
+        cell(wrap);
+      }
+      cell().setAttribute('data-state', c.number);
+      var remove = el('button', 'Remove', 'btn alt sm');
+      remove.type = 'button';
+      remove.onclick = function () { d.courts.splice(i, 1); touched(); drawForm(); };
+      cell(remove);
+      body.appendChild(row);
+    });
+    drawStatus();
+  }
+
+  // Start editing from what was last sent if the connector has not taken it yet, otherwise from what it has.
+  function startDraft(box) {
+    S.draft = copy((waiting(box) ? box.wanted : box.reported.settings) || BLANK);
+    S.dirty = false;
+    $('screens').value = S.draft.screens.join(', ');
+    $('accent').value = S.draft.club.accent;
+    drawForm();
+  }
+
+  // Suggestions: "Court 1" to "Court 8", plus the club's booking courts.
+  async function suggest(box) {
+    var courts = await call(db.from('courts').select('name').eq('club_id', box.club_id).order('sort_order'));
+    var names = [1, 2, 3, 4, 5, 6, 7, 8].map(function (n) { return 'Court ' + n; }).concat(courts.map(function (c) { return c.name; }));
+    $('courtNames').textContent = '';
+    names.filter(function (n, i) { return names.indexOf(n) === i; }).forEach(function (n) {
+      var option = el('option');
+      option.value = n;
+      $('courtNames').appendChild(option);
+    });
+  }
+
+  function pick(id) {
+    S.picked = id;
+    disarm();
+    disarmAll();
+    say('updateMsg', '');
+    drawBoxes();
+    var box = picked();
+    $('settings').classList.toggle('hidden', !box);
+    say('saveMsg', '');
+    if (!box) return;
+    $('settingsTitle').textContent = 'Settings · ' + box.club_name;
+    startDraft(box);
+    suggest(box).catch(function () {});   // typing still works without suggestions
+  }
+
+  async function refresh() {
+    S.boxes = await call(db.rpc('court_video_boxes'));
+    if (!picked()) {
+      S.picked = null;
+      $('settings').classList.add('hidden');
+    }
+    drawBoxes();
+    if (!picked()) return;
+    var typing = $('settings').contains(document.activeElement) && document.activeElement.tagName !== 'BUTTON';
+    if (S.dirty || typing) drawStatus();   // never redraw under someone's edits
+    else startDraft(picked());
+  }
+
+  async function save(event) {
+    event.preventDefault();
+    var settings = copy(S.draft);
+    settings.screens = $('screens').value.split(/[,\s]+/).filter(Boolean);
+    settings.club.accent = $('accent').value;
+    if (settings.source === 'direct') delete settings.nvr;
+    var seen = {};
+    for (var i = 0; i < settings.courts.length; i++) {
+      var name = String(settings.courts[i].name || '').trim().toLowerCase();
+      if (name && seen[name]) return say('saveMsg', 'Two cameras are set to "' + settings.courts[i].name + '". Give each camera its own court.');
+      seen[name] = true;
+    }
+    if (!settings.screens.length) return say('saveMsg', 'List at least one network that may watch.');
+    $('save').disabled = true;
+    try {
+      await call(db.rpc('court_admin_save_settings', { p_box: S.picked, p_settings: settings }));
+      S.dirty = false;
+      document.activeElement.blur();
+      await refresh();
+      say('saveMsg', 'Sent to the connector.', true);
+    } catch (error) {
+      say('saveMsg', plain(error));
+    }
+    $('save').disabled = false;
+  }
+
+  // One connector, or every linked one (box null), is asked to install a version it fetches and checks itself.
+  async function push(box) {
+    var version = $('version').value.trim().replace(/^v/i, '');
+    if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version)) return say('updateMsg', 'Type a version such as 0.3.1.');
+    try {
+      var n = await call(db.rpc('court_admin_update_box', { p_box: box, p_version: version }));
+      await refresh();
+      say('updateMsg', 'Sent to ' + n + ' connector' + (n === 1 ? '' : 's') + '. Each picks it up within a minute.', true);
+    } catch (error) {
+      say('updateMsg', plain(error));
+    }
+  }
+
+  var allArmed = null;
+  function disarmAll() { clearTimeout(allArmed); allArmed = null; $('updateAll').textContent = 'Update all connectors'; }
+  function updateAll() {
+    if (!allArmed) {
+      $('updateAll').textContent = 'Press again to update all';
+      allArmed = setTimeout(disarmAll, 6000);
+      return;
+    }
+    disarmAll();
+    push(null);
+  }
+
+  // Unlinking asks twice, in the page.
+  var armed = null;
+  function disarm() { clearTimeout(armed); armed = null; $('unlink').textContent = 'Unlink connector'; }
+  async function unlink() {
+    if (!armed) {
+      $('unlink').textContent = 'Press again to unlink';
+      armed = setTimeout(disarm, 6000);
+      return;
+    }
+    disarm();
+    try {
+      await call(db.rpc('court_admin_unlink_box', { p_box: S.picked }));
+      S.picked = null;
+      await refresh();
+      say('linkMsg', 'Connector unlinked. Its set-up page now shows a new code.', true);
+    } catch (error) {
+      say('saveMsg', plain(error));
+    }
+  }
+
+  async function link(event) {
+    event.preventDefault();
+    say('linkMsg', '');
+    $('link').disabled = true;
+    try {
+      var id = await call(db.rpc('court_admin_link_box', { p_code: $('code').value, p_club: $('club').value }));
+      $('code').value = '';
+      await refresh();
+      pick(id);
+      say('linkMsg', 'Linked. Check the courts below.', true);
+    } catch (error) {
+      say('linkMsg', plain(error));
+    }
+    $('link').disabled = false;
+  }
+
+  (async function () {
+    await PadejaConsole.require('devices');   // super-admins; the database then says who may manage Swift Court
+    db = PadejaConsole.sb;
+    var may = await db.rpc('court_video_admin');
+    if (may.error) return say('loadMsg', plain(may.error));
+    if (may.data !== true) return say('loadMsg', 'Swift Court has not been switched on for this account.');
+    $('linkForm').addEventListener('submit', link);
+    $('settings').addEventListener('submit', save);
+    $('unlink').onclick = unlink;
+    $('update').onclick = function () { push(S.picked); };
+    $('updateAll').onclick = updateAll;
+    if (RELEASES_API) {
+      fetch(RELEASES_API).then(function (r) { return r.json(); }).then(function (list) {
+        list.filter(function (x) { return x.tag_name && !x.draft; }).forEach(function (x) { $('versions').appendChild(new Option(x.tag_name.replace(/^v/, ''))); });
+      }).catch(function () {});   // typing a version still works
+    }
+    $('screens').oninput = $('accent').oninput = touched;
+    $('source').onchange = function () {
+      var d = S.draft;
+      d.source = $('source').value;
+      d.courts = d.courts.map(function (c) {
+        return d.source === 'nvr' ? { number: c.number, name: c.name, channel: c.channel || c.number }
+          : { number: c.number, name: c.name, make: c.make || 'hikvision', host: c.host || '', port: c.port || 554, tls: Boolean(c.tls) };
+      });
+      touched();
+      drawForm();
+    };
+    $('addCourt').onclick = function () {
+      var d = S.draft;
+      var number = 1;
+      while (d.courts.some(function (c) { return c.number === number; })) number += 1;
+      d.courts.push(d.source === 'nvr' ? { number: number, name: 'Court ' + number, channel: number }
+        : { number: number, name: 'Court ' + number, make: 'hikvision', host: '', port: 554, tls: false });
+      touched();
+      drawForm();
+    };
+    try {
+      var clubs = await call(db.from('clubs').select('id,name').order('name'));
+      $('club').appendChild(new Option('Choose a club', ''));
+      clubs.forEach(function (c) { $('club').appendChild(new Option(c.name, c.id)); });
+      await refresh();
+      $('app').classList.remove('hidden');
+      setInterval(function () { refresh().then(function () { say('loadMsg', ''); }, function (e) { say('loadMsg', plain(e)); }); }, 20000);
+    } catch (error) {
+      say('loadMsg', plain(error));
+    }
+  })();
+})();
+</script>
+</body>
+</html>
