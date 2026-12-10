@@ -76,10 +76,18 @@
   <div class="msg" id="loadMsg" role="status"></div>
 
   <div id="app" class="hidden">
+    <div class="card">
+      <h2>Court video on the TVs</h2>
+      <p class="sub">Where each club's TVs get court pictures. Nothing changes until you choose here, and you can go back to CourtMaster at any time.</p>
+      <p class="sub">The test tile and Swift Court open only on TVs that have the kiosk version with Swift Court video.</p>
+      <div id="sources"></div>
+      <div class="msg" id="sourceMsg" role="status"></div>
+    </div>
+
     <form class="card" id="linkForm">
       <h2>Link a new Court Swift Connector</h2>
       <p class="sub">Plug the connector in at the club. Its set-up page (https://&lt;connector address&gt;:8443/setup) shows a code.</p>
-      <p class="sub">Linking adds a Swift Court tile to that club's TVs. They need the kiosk update first, or the tile will not open.</p>
+      <p class="sub">Linking changes nothing on the TVs. Choose their source above when you are ready.</p>
       <div class="row">
         <div class="field"><label for="code">Code on the connector</label><input id="code" maxlength="7" placeholder="ABC-123" autocomplete="off" required></div>
         <div class="field"><label for="club">Club</label><select id="club" required></select></div>
@@ -157,7 +165,8 @@
   var $ = function (id) { return document.getElementById(id); };
   var MAKES = [['hikvision', 'Hikvision / HiLook'], ['dahua', 'Dahua / Amcrest'], ['reolink', 'Reolink'], ['uniview', 'Uniview'], ['tplink', 'TP-Link camera'], ['custom', 'Other (type the paths)']];
   var BLANK = { club: { name: 'Swift Court', accent: '#34D6C6' }, screens: ['192.168.0.0/16'], source: 'nvr', courts: [] };
-  var S = { boxes: [], picked: null, draft: null, dirty: false };
+  var S = { boxes: [], clubs: [], picked: null, draft: null, dirty: false, sure: null };
+  var SOURCES = [['courtmaster', 'CourtMaster'], ['test', 'CourtMaster + test tile'], ['swift', 'Swift Court']];
   var RELEASES_API = 'https://api.github.com/repos/PADEJA/swift-court-releases/releases?per_page=30';   // fills the version list
   var db;
 
@@ -237,9 +246,10 @@
     $('softNote').textContent = 'Running version ' + (r.version || 'unknown') + '. ' +
       (asked ? 'Asked to install ' + box.target_version + '; it restarts the screens for a few seconds when it does.'
         : r.update_error || (r.can_update === false ? 'This connector is not set up to update itself.' : ''));
-    $('tvNote').textContent = box.on_tvs ? 'Club TVs: the Swift Court tile is on the ' + box.tv_name + ' TVs. Nothing to copy.'
-      : box.tv_name ? 'Club TVs: the Swift Court tile appears once the connector has reported its address.'
-      : 'Club TVs: no TV set-up has this club\'s name, so no tile was added.';
+    $('tvNote').textContent = !box.tv_name ? 'Club TVs: no TV set-up has this club\'s name.'
+      : box.tv_source === 'swift' ? 'Club TVs: court pictures come from this connector.'
+      : box.tv_source === 'test' ? 'Club TVs: on CourtMaster, with a Swift Court test tile.'
+      : 'Club TVs: on CourtMaster.';
     Array.prototype.forEach.call($('courts').querySelectorAll('[data-state]'), function (cell) {
       var number = Number(cell.getAttribute('data-state'));
       var court = (r.courts || []).filter(function (c) { return c.number === number; })[0];
@@ -248,6 +258,58 @@
       cell.textContent = '';
       cell.appendChild(el('span', pill[0], 'pill ' + pill[1]));
     });
+  }
+
+  // Each club whose TVs show courts, and which source they use. Changing it takes two presses.
+  function drawSources() {
+    var list = $('sources');
+    var focused = document.activeElement && document.activeElement.getAttribute('data-choice');
+    list.textContent = '';
+    if (!S.clubs.length) list.appendChild(el('p', 'No club TVs show court cameras yet.', 'sub'));
+    S.clubs.forEach(function (club) {
+      var block = el('div');
+      block.appendChild(el('h3', club.tv_name));
+      var tvs = club.tvs.map(function (t) { return t.name + ' (' + (t.version || 'version unknown') + ')'; }).join(', ');
+      block.appendChild(el('p', tvs ? 'TVs and kiosk versions: ' + tvs : 'No TV has checked in during the last two weeks.', 'sub'));
+      var row = el('div', null, 'row');
+      SOURCES.forEach(function (s) {
+        var key = club.tv_name + '|' + s[0];
+        var on = club.source === s[0];
+        var button = el('button', S.sure === key ? 'Press again: ' + s[1] : s[1], on ? 'btn sm' : 'btn alt sm');
+        button.type = 'button';
+        button.setAttribute('aria-pressed', String(on));
+        button.setAttribute('data-choice', key);
+        button.disabled = !on && !club.box_id;
+        button.onclick = function () { if (!on) choose(club, s, key); };
+        row.appendChild(button);
+      });
+      block.appendChild(row);
+      if (!club.box_id) block.appendChild(el('p', 'Link a connector to this club to use Swift Court.', 'sub'));
+      list.appendChild(block);
+      Array.prototype.forEach.call(list.querySelectorAll('[data-choice]'), function (b) {
+        if (b.getAttribute('data-choice') === focused) b.focus();
+      });
+    });
+  }
+
+  var sureTimer = null;
+  async function choose(club, source, key) {
+    clearTimeout(sureTimer);
+    say('sourceMsg', '');
+    if (S.sure !== key) {
+      S.sure = key;
+      sureTimer = setTimeout(function () { S.sure = null; drawSources(); }, 6000);
+      return drawSources();
+    }
+    S.sure = null;
+    try {
+      await call(db.rpc('court_admin_set_tv_source', { p_box: club.box_id, p_source: source[0] }));
+      await refresh();
+      say('sourceMsg', club.tv_name + ' TVs are now set to ' + source[1] + '. Each picks it up when it next shows its home screen.', true);
+    } catch (error) {
+      drawSources();
+      say('sourceMsg', plain(error));
+    }
   }
 
   function touched() { S.dirty = true; say('saveMsg', ''); }
@@ -382,6 +444,8 @@
 
   async function refresh() {
     S.boxes = await call(db.rpc('court_video_boxes'));
+    S.clubs = await call(db.rpc('court_video_clubs'));
+    drawSources();
     if (!picked()) {
       S.picked = null;
       $('settings').classList.add('hidden');
