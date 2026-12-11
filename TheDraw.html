@@ -55,7 +55,26 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .chip .gb{width:26px;height:26px;padding:0;border:0;border-radius:50%;font-weight:700;font-size:12px;letter-spacing:0;color:#08121d}
 .chip .gb.M{background:var(--men)}.chip .gb.F{background:var(--women)}
 .chip .x{padding:0;width:22px;height:22px;border-radius:50%;font-size:15px;line-height:1;letter-spacing:0;text-transform:none}
+.chip .star{padding:0;width:24px;height:24px;border-radius:50%;font-size:15px;line-height:1;letter-spacing:0;color:var(--muted);border-color:transparent;background:none}
+.chip .star:hover{color:var(--teal)}
+.chip.key{border-color:var(--teal);box-shadow:0 0 0 1px rgba(62,187,161,.35),0 0 14px rgba(62,187,161,.2)}
+.chip.key .star{color:#fff;background:var(--teal)}
+.chip .seed{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--teal);margin-left:-2px}
+.chip.linked{border-style:dashed;opacity:.8}
+.chip .lk{font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
 .empty{color:var(--muted);font-style:italic;padding:8px 0}
+.sub{color:var(--muted);font-size:13px;margin:0 0 12px;line-height:1.5}
+.linkrow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.linkrow select{min-width:150px;flex:1}
+.links{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.linkchip{display:inline-flex;align-items:center;gap:8px;padding:6px 7px 6px 14px;border-radius:999px;border:1px solid rgba(69,166,227,.45);background:rgba(69,166,227,.1);font-size:14px}
+.linkchip .x{padding:0;width:22px;height:22px;border-radius:50%;font-size:15px;line-height:1;letter-spacing:0}
+.slot.preset{border-style:solid;color:#fff;font-size:15px;letter-spacing:.06em;font-weight:600}
+.slot.preset.g-M{border-color:rgba(69,166,227,.6);background:linear-gradient(180deg,rgba(69,166,227,.25),rgba(69,166,227,.08))}
+.slot.preset.g-F{border-color:rgba(237,131,32,.6);background:linear-gradient(180deg,rgba(237,131,32,.25),rgba(237,131,32,.08))}
+.slot .kstar{color:var(--teal);margin-right:8px;font-size:13px}
+.ptype.linked{border-color:#c9d6ea;color:#c9d6ea}
+.tags{display:flex;gap:6px}
 .meta{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:14px}
 .meta b{color:var(--ink)}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin:0 4px 0 8px;vertical-align:0}
@@ -175,6 +194,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
           <select id="spare"><option value="trio">Join a group of three</option><option value="bye">Give them a bye</option></select>
         </label>
       </div>
+    </div>
+
+    <div class="section">
+      <span class="lbl">3 · Key players &amp; linked pairs (optional)</span>
+      <p class="sub">Tap <b style="color:var(--teal)">★</b> on a player to make them a <b>key player</b>. Key players stay out of the hat. They're placed first in Pair 1, Pair 2, Pair 3 and so on, in the order you star them, and the draw picks their partners.</p>
+      <div class="linkrow">
+        <select id="linkA"></select><span style="color:var(--muted)">&amp;</span><select id="linkB"></select>
+        <button id="linkBtn">Link pair</button>
+      </div>
+      <p class="sub" style="margin:8px 0 0">Linked pairs are fixed before the draw. They stay out of the hat and show in the results as set.</p>
+      <div class="links" id="links"></div>
       <div class="plan" id="plan"></div>
     </div>
 
@@ -226,9 +256,16 @@ try {
     S.people = (d.people || []).filter(p => p && p.n && (p.g === 'M' || p.g === 'F'));
     if (d.title) $('#title').textContent = d.title;
     if (d.mode) S.mode = d.mode; if (d.spare) S.spare = d.spare; if (d.curG) S.curG = d.curG;
+    S.links = (d.links || []).filter(l => Array.isArray(l) && l.length === 2);
   }
 } catch (e) {}
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ people: S.people, title: $('#title').textContent.trim(), mode: S.mode, spare: S.spare, curG: S.curG })); } catch (e) {} }
+if (!S.links) S.links = [];
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ people: S.people, links: S.links, title: $('#title').textContent.trim(), mode: S.mode, spare: S.spare, curG: S.curG })); } catch (e) {} }
+const byName = n => S.people.find(p => p.n === n);
+const isLinked = p => S.links.some(l => l.includes(p.n));
+const keyPlayers = () => S.people.filter(p => p.key && !isLinked(p)).sort((a, b) => a.key - b.key);
+const hatPlayers = () => S.people.filter(p => !p.key && !isLinked(p));
+function cleanLinks() { S.links = S.links.filter(l => l[0] !== l[1] && byName(l[0]) && byName(l[1])); }
 
 /* ---------- setup ---------- */
 function msg(t) { $('#msg').textContent = t; }
@@ -255,51 +292,93 @@ function addLines(lines) {
 }
 function setG(g) { S.curG = g; $('#gM').className = g === 'M' ? 'sel-M' : ''; $('#gF').className = g === 'F' ? 'sel-F' : ''; save(); }
 function renderSetup() {
+  cleanLinks();
   const box = $('#chips'); box.innerHTML = '';
   if (!S.people.length) box.append(el('div', 'empty', 'The hat is empty. Add some players.'));
+  const keys = keyPlayers();
   S.people.forEach((p, i) => {
-    const c = el('span', 'chip');
+    const linked = isLinked(p), seed = keys.indexOf(p);
+    const c = el('span', 'chip' + (seed >= 0 ? ' key' : '') + (linked ? ' linked' : ''));
     const gb = el('button', 'gb ' + p.g, p.g); gb.title = 'Switch to ' + (p.g === 'M' ? 'female' : 'male');
     gb.onclick = () => { p.g = p.g === 'M' ? 'F' : 'M'; renderSetup(); save(); };
+    c.append(gb, document.createTextNode(p.n));
+    if (seed >= 0) c.append(el('span', 'seed', 'Pair ' + (seed + 1)));
+    if (linked) c.append(el('span', 'lk', '· linked'));
+    else {
+      const st = el('button', 'star', '★'); st.title = p.key ? 'Remove as key player' : 'Make key player';
+      st.onclick = () => { p.key = p.key ? 0 : Date.now(); if (!p.key) delete p.key; renderSetup(); save(); };
+      c.append(st);
+    }
     const x = el('button', 'x', '&times;'); x.title = 'Remove ' + p.n;
     x.onclick = () => { S.people.splice(i, 1); renderSetup(); save(); };
-    c.append(gb, document.createTextNode(p.n), x); box.append(c);
+    c.append(x); box.append(c);
   });
   const m = S.people.filter(p => p.g === 'M').length, f = S.people.length - m;
-  $('#count').innerHTML = `<b>${S.people.length} player${S.people.length === 1 ? '' : 's'}</b><span class="dot" style="background:var(--men)"></span>${m} male<span class="dot" style="background:var(--women)"></span>${f} female`;
+  let extra = '';
+  if (keys.length) extra += ` · ${keys.length} key`;
+  if (S.links.length) extra += ` · ${S.links.length} linked pair${S.links.length > 1 ? 's' : ''}`;
+  $('#count').innerHTML = `<b>${S.people.length} player${S.people.length === 1 ? '' : 's'}</b><span class="dot" style="background:var(--men)"></span>${m} male<span class="dot" style="background:var(--women)"></span>${f} female${extra}`;
   document.querySelectorAll('.mode').forEach(b => b.classList.toggle('sel', b.dataset.mode === S.mode));
   $('#spare').value = S.spare;
+  // link pickers: anyone not key and not already linked
+  const free = S.people.filter(p => !p.key && !isLinked(p));
+  ['#linkA', '#linkB'].forEach((id, k) => {
+    const s = $(id), prev = s.value; s.innerHTML = '';
+    s.append(new Option(k ? 'Second player…' : 'First player…', ''));
+    free.forEach(p => s.append(new Option(`${p.n} (${p.g})`, p.n)));
+    if (free.some(p => p.n === prev)) s.value = prev;
+  });
+  $('#linkBtn').disabled = free.length < 2;
+  const lb = $('#links'); lb.innerHTML = '';
+  S.links.forEach((l, i) => {
+    const c = el('span', 'linkchip'); c.append(document.createTextNode(`${l[0]} & ${l[1]}`));
+    const x = el('button', 'x', '&times;'); x.title = 'Unlink'; x.onclick = () => { S.links.splice(i, 1); renderSetup(); save(); };
+    c.append(x); lb.append(c);
+  });
   renderPlan();
 }
 function renderPlan() {
   const n = S.people.length;
   $('#startBtn').disabled = n < 2;
   if (n < 2) { $('#plan').innerHTML = 'Add at least 2 players to see how the draw will work.'; return; }
-  const groups = makeGroups(S.people.filter(p => p.g === 'M'), S.people.filter(p => p.g === 'F'));
-  const cnt = {}; let trio = 0, bye = 0;
-  for (const g of groups) { if (g.type === 'bye') { bye++; continue; } cnt[g.type] = (cnt[g.type] || 0) + 1; if (g.members.length === 3) trio++; }
+  const hat = hatPlayers();
+  const groups = makeGroups(hat.filter(p => p.g === 'M'), hat.filter(p => p.g === 'F'));
+  const cnt = {}; let trio = 0, bye = 0, keyAlone = 0, broken = 0;
+  for (const g of groups) {
+    if (g.type === 'bye') { if (g.kind === 'key') keyAlone++; else bye++; continue; }
+    cnt[g.type] = (cnt[g.type] || 0) + 1; if (g.members.length === 3) trio++;
+    if (g.kind !== 'linked' && ((S.mode === 'mixed' && g.type !== 'mixed') || (S.mode === 'gender' && g.type === 'mixed'))) broken++;
+  }
   const parts = ['mixed', 'men', 'women', 'open'].filter(t => cnt[t]).map(t => {
     const k = cnt[t], noun = k === 1 ? 'pair' : 'pairs';
     return t === 'open' ? `${k} ${noun}` : `${k} ${TYPE_NAME[t].toLowerCase()} ${noun}`;
   });
+  const keys = groups.filter(g => g.kind === 'key').length, links = groups.filter(g => g.kind === 'linked').length;
   let html = `<b>This draw will make:</b> ${parts.join(', ') || 'no pairs'}`;
-  if (trio) html += ' · 1 player joins a group of three';
-  if (bye) html += ' · 1 player gets a bye';
-  const m = S.people.filter(p => p.g === 'M').length, f = n - m;
-  if (S.mode === 'mixed' && m !== f) {
-    const d = Math.abs(m - f), extra = m > f ? (d === 1 ? 'man' : 'men') : (d === 1 ? 'woman' : 'women');
-    const fewer = m > f ? 'women' : 'men', fate = S.spare === 'trio' ? 'join a group of three' : 'get a bye';
-    html += `<span class="warn">${d} more ${d === 1 ? extra : extra} than ${fewer}, so not every pair can be mixed. ` +
-      (d === 1 ? `The spare ${extra} will ${fate}.` : `The extra ${extra} will be paired together${d % 2 ? `, and the last one will ${fate}` : ''}.`) + '</span>';
-  }
-  if (S.mode === 'gender' && m % 2 && f % 2) html += `<span class="warn">Odd numbers of men and women, so the spare man and spare woman will form a mixed pair.</span>`;
+  const notes = [];
+  if (keys) notes.push(`${keys} key player${keys > 1 ? 's' : ''} seeded into Pair 1${keys > 1 ? '–' + keys : ''}`);
+  if (links) notes.push(`${links} linked pair${links > 1 ? 's' : ''} already set`);
+  if (trio) notes.push('1 player joins a group of three');
+  if (bye) notes.push('1 player gets a bye');
+  if (notes.length) html += ' · ' + notes.join(' · ');
+  html += `<br><span style="color:var(--muted)">${hat.length} player${hat.length === 1 ? '' : 's'} in the hat.</span>`;
+  if (keyAlone) html += `<span class="warn">There aren't enough players in the hat to partner every key player. ${keyAlone} key player${keyAlone > 1 ? 's' : ''} will have no partner.</span>`;
+  if (broken) html += S.mode === 'mixed'
+    ? `<span class="warn">The numbers of men and women in the hat don't match, so ${broken} pair${broken > 1 ? 's' : ''} can't be mixed.</span>`
+    : `<span class="warn">Uneven numbers, so ${broken} pair${broken > 1 ? 's' : ''} will be mixed.</span>`;
   $('#plan').innerHTML = html;
 }
+$('#linkBtn').onclick = () => {
+  const a = $('#linkA').value, b = $('#linkB').value;
+  if (!a || !b) { msg('Choose two players to link.'); return; }
+  if (a === b) { msg('Choose two different players.'); return; }
+  S.links.push([a, b]); msg(''); $('#linkA').value = ''; $('#linkB').value = ''; renderSetup(); save();
+};
 $('#gM').onclick = () => setG('M'); $('#gF').onclick = () => setG('F');
 $('#addBtn').onclick = () => { addLines([$('#nameInput').value]); $('#nameInput').value = ''; $('#nameInput').focus(); };
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addBtn').click(); });
 $('#bulkBtn').onclick = () => { addLines($('#bulk').value.split(/\n+/)); $('#bulk').value = ''; };
-$('#clearBtn').onclick = () => { S.people = []; msg(''); renderSetup(); save(); };
+$('#clearBtn').onclick = () => { S.people = []; S.links = []; msg(''); renderSetup(); save(); };
 document.querySelectorAll('.mode').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; renderSetup(); save(); });
 $('#spare').onchange = e => { S.spare = e.target.value; renderPlan(); save(); };
 $('#title').addEventListener('input', save);
@@ -308,31 +387,53 @@ $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preven
 /* ---------- randomness & group building ---------- */
 function rand(n) { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
 function shuffle(arr) { const a = arr.slice(); for (let i = a.length - 1; i > 0; i--) { const j = rand(i + 1); [a[i], a[j]] = [a[j], a[i]]; } return a; }
-// Builds the final groups. Lists are expected to be shuffled already (for the real draw).
+function typeOf(members) {
+  if (members.length === 1) return 'bye';
+  if (S.mode === 'open') return 'open';
+  const m = members.filter(p => p.g === 'M').length;
+  return m === members.length ? 'men' : (m === 0 ? 'women' : 'mixed');
+}
+// Builds the final groups from the hat (lists already shuffled for the real draw).
+// Order: key-player pairs first (Pair 1, 2, 3...), then drawn pairs, then linked pairs.
 function makeGroups(men, women) {
-  const groups = [], add = (type, members) => groups.push({ type, members });
-  const pairUp = (list, type) => { const l = list.slice(); while (l.length >= 2) add(type, l.splice(0, 2)); return l[0] || null; };
+  men = men.slice(); women = women.slice();
+  const keyGroups = [], drawn = [];
+  const take = g => {
+    if (g === 'M') return men.shift() || null;
+    if (g === 'F') return women.shift() || null;
+    const tot = men.length + women.length; if (!tot) return null;
+    return rand(tot) < men.length ? men.shift() : women.shift();
+  };
+  for (const k of keyPlayers()) {
+    const pref = S.mode === 'open' ? null : (S.mode === 'mixed' ? (k.g === 'M' ? 'F' : 'M') : k.g);
+    const partner = take(pref) || take(null);
+    keyGroups.push({ kind: 'key', fixed: 1, members: partner ? [k, partner] : [k] });
+  }
+  const add = members => drawn.push({ kind: 'drawn', fixed: 0, members });
+  const pairUp = list => { const l = list.slice(); while (l.length >= 2) add(l.splice(0, 2)); return l[0] || null; };
   let lone = null;
-  if (S.mode === 'open') {
-    lone = pairUp(shuffle(men.concat(women)), 'open');
-  } else if (S.mode === 'mixed') {
+  if (S.mode === 'open') lone = pairUp(shuffle(men.concat(women)));
+  else if (S.mode === 'mixed') {
     const k = Math.min(men.length, women.length);
-    for (let i = 0; i < k; i++) add('mixed', [men[i], women[i]]);
-    const restM = men.slice(k), restF = women.slice(k);
-    lone = restM.length ? pairUp(restM, 'men') : pairUp(restF, 'women');
+    for (let i = 0; i < k; i++) add([men[i], women[i]]);
+    lone = men.length > k ? pairUp(men.slice(k)) : pairUp(women.slice(k));
   } else {
-    const lm = pairUp(men, 'men'), lf = pairUp(women, 'women');
-    if (lm && lf) add('mixed', [lm, lf]); else lone = lm || lf;
+    const lm = pairUp(men), lf = pairUp(women);
+    if (lm && lf) add([lm, lf]); else lone = lm || lf;
   }
   if (lone) {
-    if (S.spare === 'trio' && groups.length) {
+    const pool = drawn.concat(keyGroups.filter(g => g.members.length === 2));
+    if (S.spare === 'trio' && pool.length) {
       const pref = S.mode === 'gender' ? (lone.g === 'M' ? 'men' : 'women') : null;
       let target = null;
-      for (let i = groups.length - 1; i >= 0; i--) if (!pref || groups[i].type === pref) { target = groups[i]; break; }
-      (target || groups[groups.length - 1]).members.push(lone);
-    } else add('bye', [lone]);
+      for (let i = pool.length - 1; i >= 0; i--) if (!pref || typeOf(pool[i].members) === pref) { target = pool[i]; break; }
+      (target || pool[pool.length - 1]).members.push(lone);
+    } else add([lone]);
   }
-  return groups;
+  const linked = S.links.map(l => ({ kind: 'linked', fixed: 2, members: [byName(l[0]), byName(l[1])] })).filter(g => g.members[0] && g.members[1]);
+  const all = keyGroups.concat(drawn, linked);
+  all.forEach(g => g.type = typeOf(g.members));
+  return all;
 }
 
 /* ---------- board ---------- */
@@ -340,21 +441,31 @@ function buildBoard() {
   const board = $('#board'); board.innerHTML = ''; S.slots = [];
   let no = 0;
   S.groups.forEach(g => {
-    const sz = g.members.length;
-    g.label = g.type === 'bye' ? 'Bye' : (sz === 3 ? `Group ${++no}` : `Pair ${++no}`);
-    g.filled = 0;
-    const card = el('div', 'pair'); g.card = card;
+    const sz = g.members.length, isBye = g.type === 'bye' && g.kind === 'drawn';
+    g.label = isBye ? 'Bye' : (sz === 3 ? `Group ${++no}` : `Pair ${++no}`);
+    g.filled = g.fixed;
+    const card = el('div', 'pair' + (g.kind === 'linked' ? ' done' : '')); g.card = card;
     const head = el('div', 'pair-head'); head.append(el('div', 'pair-num', g.label));
-    if (g.type !== 'bye' && S.mode !== 'open') head.append(el('span', 'ptype ' + g.type, TYPE_NAME[g.type]));
-    card.append(head);
+    const tags = el('div', 'tags');
+    if (g.kind === 'linked') tags.append(el('span', 'ptype linked', 'Linked'));
+    if (g.type !== 'bye' && S.mode !== 'open') tags.append(el('span', 'ptype ' + g.type, TYPE_NAME[g.type]));
+    head.append(tags); card.append(head);
     g.members.forEach((p, k) => {
       if (k > 0) card.append(el('div', 'amp', '&amp;'));
-      const showNeed = S.mode !== 'open';
-      const s = el('div', 'slot' + (showNeed ? ' need-' + p.g : ''), showNeed ? (p.g === 'M' ? 'Man' : 'Woman') : '?');
+      let s;
+      if (k < g.fixed) {
+        s = el('div', 'slot preset g-' + p.g); s.title = p.n;
+        if (g.kind === 'key') s.append(el('span', 'kstar', '★'));
+        s.append(document.createTextNode(p.n));
+      } else {
+        const showNeed = S.mode !== 'open';
+        s = el('div', 'slot' + (showNeed ? ' need-' + p.g : ''), showNeed ? (p.g === 'M' ? 'Man' : 'Woman') : '?');
+        S.slots.push({ el: s, group: g, person: p, pot: S.mode === 'open' ? 'A' : p.g });
+      }
       card.append(s);
-      S.slots.push({ el: s, group: g, person: p, pot: S.mode === 'open' ? 'A' : p.g });
     });
-    if (g.type === 'bye') card.append(el('div', 'amp', 'straight through'));
+    if (isBye) card.append(el('div', 'amp', 'straight through'));
+    else if (sz === 1) card.append(el('div', 'amp', 'no partner available'));
     board.append(card);
   });
 }
@@ -487,7 +598,7 @@ async function drawNext() {
   if (S.busy || S.idx >= S.slots.length) return;
   S.busy = true; updateControls();
   const slot = S.slots[S.idx], p = slot.person, g = slot.group, B = bowls[slot.pot];
-  const pos = g.members.length === 1 ? '' : ` · ${['First', 'Second', 'Third'][g.filled]} name`;
+  const pos = g.kind === 'key' ? ` · Partner for ${g.members[0].n}` : (g.members.length === 1 ? '' : ` · ${['First', 'Second', 'Third'][g.filled]} name`);
 
   // churn the right pot
   B.el.classList.add('live'); agitate = slot.pot; sfx.roll(D(1100) / 1000);
@@ -586,9 +697,11 @@ function updateControls() {
   $('#redrawBtn').disabled = $('#editBtn').disabled = S.busy;
 }
 function newDraw() {
-  S.groups = makeGroups(shuffle(S.people.filter(p => p.g === 'M')), shuffle(S.people.filter(p => p.g === 'F')));
+  const hat = hatPlayers();
+  S.groups = makeGroups(shuffle(hat.filter(p => p.g === 'M')), shuffle(hat.filter(p => p.g === 'F')));
   S.idx = 0; $('#done').classList.remove('on');
   buildBoard(); buildBowls(); updateControls();
+  if (!S.slots.length) finale();
 }
 $('#startBtn').onclick = () => {
   if (S.people.length < 2) return;
@@ -603,9 +716,14 @@ $('#redrawBtn').onclick = () => { S.auto = false; newDraw(); };
 $('#editBtn').onclick = () => { S.auto = false; $('#stage').classList.remove('on'); $('#setup').style.display = ''; renderSetup(); };
 $('#copyBtn').onclick = () => {
   const lines = S.groups.map(g => {
-    const ns = S.slots.filter(s => s.group === g).map(s => s.el.classList.contains('filled') ? s.person.n : '?');
-    if (g.type === 'bye') return `Bye: ${ns[0]}`;
-    return `${g.label}${S.mode !== 'open' ? ' (' + TYPE_NAME[g.type] + ')' : ''}: ${ns.join(' & ')}`;
+    const ns = g.members.map((p, k) => {
+      if (k < g.fixed) return p.n;
+      const sl = S.slots.find(s => s.group === g && s.person === p);
+      return sl && sl.el.classList.contains('filled') ? p.n : '?';
+    });
+    if (g.label === 'Bye') return `Bye: ${ns[0]}`;
+    const info = [g.kind === 'linked' ? 'linked' : '', S.mode !== 'open' && g.type !== 'bye' ? TYPE_NAME[g.type] : ''].filter(Boolean).join(', ');
+    return `${g.label}${info ? ' (' + info + ')' : ''}: ${ns.join(' & ')}`;
   });
   const text = $('#title').textContent.trim() + '\n\n' + lines.join('\n');
   (navigator.clipboard ? navigator.clipboard.writeText(text) : Promise.reject())
