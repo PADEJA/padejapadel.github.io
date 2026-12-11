@@ -127,6 +127,22 @@ button:disabled{opacity:.4;cursor:not-allowed}
 .pair.done{border-color:rgba(62,187,161,.8);box-shadow:0 0 0 1px rgba(62,187,161,.3),0 0 40px rgba(62,187,161,.3);animation:flashCard 1s ease}
 @keyframes land{0%{box-shadow:0 0 0 0 rgba(62,187,161,.9);transform:scale(1.06)}100%{box-shadow:0 0 0 14px rgba(62,187,161,0);transform:scale(1)}}
 @keyframes flashCard{0%{background:rgba(62,187,161,.4)}100%{background:var(--card)}}
+.wheel-area{display:none;flex-direction:column;align-items:center}
+.wheel-area.on{display:flex}
+.pot-tabs{display:flex;gap:8px;margin-bottom:12px}
+.pot-tab{font-size:11px;letter-spacing:.18em;text-transform:uppercase;padding:6px 12px;border-radius:999px;border:1px solid var(--line);color:var(--muted)}
+.pot-tab b{color:var(--ink);margin-left:6px;letter-spacing:0}
+.pot-tab.act{border-color:var(--teal);color:var(--teal);background:rgba(62,187,161,.12)}
+.wheel-wrap{position:relative;width:340px;height:340px;max-width:86vw;max-height:86vw}
+.wheel-wrap canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%;box-shadow:0 0 0 5px rgba(255,255,255,.9),0 0 0 9px rgba(11,21,36,.9),0 0 60px rgba(62,187,161,.35),0 20px 50px rgba(0,0,0,.5);will-change:transform}
+.wheel-wrap.win canvas{animation:winGlow .6s ease 2}
+@keyframes winGlow{50%{box-shadow:0 0 0 5px #fff,0 0 0 9px var(--teal),0 0 90px rgba(62,187,161,.8),0 20px 50px rgba(0,0,0,.5)}}
+.pointer{position:absolute;right:-22px;top:50%;width:44px;height:34px;margin-top:-17px;background:#fff;clip-path:polygon(0 50%,100% 0,100% 100%);filter:drop-shadow(0 2px 4px rgba(0,0,0,.6));transform-origin:85% 50%;z-index:3}
+.hub{position:absolute;left:50%;top:50%;width:74px;height:74px;margin:-37px 0 0 -37px;border-radius:50%;padding:0;background:radial-gradient(circle at 35% 30%,#24406a,#0b1524);border:3px solid #fff;color:#fff;font-weight:700;font-size:13px;letter-spacing:.12em;z-index:3;box-shadow:0 4px 14px rgba(0,0,0,.5)}
+.hub:hover:not(:disabled){background:radial-gradient(circle at 35% 30%,#2d5288,#0b1524);border-color:#fff}
+.wheel-left{margin-top:12px;font-size:11px;letter-spacing:.25em;text-transform:uppercase;color:var(--muted)}
+.stylepick{display:flex;gap:10px;flex-wrap:wrap}
+.stylepick .mode{flex:1;min-width:200px}
 .done-banner{display:none;text-align:center;font-size:clamp(20px,3vw,30px);letter-spacing:.35em;text-transform:uppercase;font-weight:300;margin-bottom:18px;color:#fff;text-shadow:0 0 24px rgba(62,187,161,.8)}
 .done-banner.on{display:block;animation:land 1s ease}
 
@@ -189,6 +205,11 @@ button:disabled{opacity:.4;cursor:not-allowed}
         <button class="mode" data-mode="mixed"><b>Mixed draw</b><span>Every pair is 1 man + 1 woman</span></button>
         <button class="mode" data-mode="gender"><b>Gender pairs</b><span>2 men or 2 women</span></button>
       </div>
+      <span class="lbl" style="margin-top:18px">How names are picked</span>
+      <div class="stylepick">
+        <button class="mode stylebtn" data-style="hat"><b>Out of the hat</b><span>Balls churn in glass pots and crack open</span></button>
+        <button class="mode stylebtn" data-style="wheel"><b>Spin the wheel</b><span>A wheel of names spins and lands on a player</span></button>
+      </div>
       <div class="meta" style="margin-top:14px;justify-content:flex-start">
         <label>If one player is left over:
           <select id="spare"><option value="trio">Join a group of three</option><option value="bye">Give them a bye</option></select>
@@ -216,11 +237,17 @@ button:disabled{opacity:.4;cursor:not-allowed}
     <div class="arena">
       <div class="bowl-col">
         <div id="bowls"></div>
+        <div class="wheel-area" id="wheelArea">
+          <div class="pot-tabs" id="potTabs"></div>
+          <div class="wheel-wrap" id="wheelWrap"><canvas id="wheel"></canvas><div class="pointer" id="pointer"></div><button class="hub" id="hub">SPIN</button></div>
+          <div class="wheel-left" id="wheelLeft"></div>
+        </div>
         <div class="controls"><button id="drawBtn" class="primary big">Draw first name</button></div>
         <div class="controls small">
           <button id="autoBtn">Auto: off</button>
           <button id="fastBtn">Speed: cinematic</button>
           <button id="soundBtn" class="on">Sound: on</button>
+          <button id="styleBtn">Style: hat</button>
         </div>
         <div class="controls small">
           <button id="redrawBtn">Redraw</button>
@@ -244,7 +271,7 @@ button:disabled{opacity:.4;cursor:not-allowed}
 const KEY = 'padeja-draw-v1';
 const $ = s => document.querySelector(s);
 const el = (tag, cls, html) => { const e = document.createElement(tag); if (cls) e.className = cls; if (html != null) e.innerHTML = html; return e; };
-const S = { people: [], curG: 'M', mode: 'open', spare: 'trio', groups: [], slots: [], idx: 0, busy: false, auto: false, fast: false, sound: true };
+const S = { people: [], curG: 'M', mode: 'open', spare: 'trio', style: 'hat', groups: [], slots: [], idx: 0, busy: false, auto: false, fast: false, sound: true };
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const POT_NAME = { A: 'All players', M: "Men's pot", F: "Women's pot" };
 const TYPE_NAME = { open: 'Open', mixed: 'Mixed', men: "Men's", women: "Women's" };
@@ -255,12 +282,12 @@ try {
   if (d) {
     S.people = (d.people || []).filter(p => p && p.n && (p.g === 'M' || p.g === 'F'));
     if (d.title) $('#title').textContent = d.title;
-    if (d.mode) S.mode = d.mode; if (d.spare) S.spare = d.spare; if (d.curG) S.curG = d.curG;
+    if (d.mode) S.mode = d.mode; if (d.spare) S.spare = d.spare; if (d.curG) S.curG = d.curG; if (d.style) S.style = d.style;
     S.links = (d.links || []).filter(l => Array.isArray(l) && l.length === 2);
   }
 } catch (e) {}
 if (!S.links) S.links = [];
-function save() { try { localStorage.setItem(KEY, JSON.stringify({ people: S.people, links: S.links, title: $('#title').textContent.trim(), mode: S.mode, spare: S.spare, curG: S.curG })); } catch (e) {} }
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ people: S.people, links: S.links, title: $('#title').textContent.trim(), mode: S.mode, spare: S.spare, curG: S.curG, style: S.style })); } catch (e) {} }
 const byName = n => S.people.find(p => p.n === n);
 const isLinked = p => S.links.some(l => l.includes(p.n));
 const keyPlayers = () => S.people.filter(p => p.key && !isLinked(p)).sort((a, b) => a.key - b.key);
@@ -318,7 +345,8 @@ function renderSetup() {
   if (keys.length) extra += ` · ${keys.length} key`;
   if (S.links.length) extra += ` · ${S.links.length} linked pair${S.links.length > 1 ? 's' : ''}`;
   $('#count').innerHTML = `<b>${S.people.length} player${S.people.length === 1 ? '' : 's'}</b><span class="dot" style="background:var(--men)"></span>${m} male<span class="dot" style="background:var(--women)"></span>${f} female${extra}`;
-  document.querySelectorAll('.mode').forEach(b => b.classList.toggle('sel', b.dataset.mode === S.mode));
+  document.querySelectorAll('.mode[data-mode]').forEach(b => b.classList.toggle('sel', b.dataset.mode === S.mode));
+  document.querySelectorAll('.stylebtn').forEach(b => b.classList.toggle('sel', b.dataset.style === S.style));
   $('#spare').value = S.spare;
   // link pickers: anyone not key and not already linked
   const free = S.people.filter(p => !p.key && !isLinked(p));
@@ -379,7 +407,8 @@ $('#addBtn').onclick = () => { addLines([$('#nameInput').value]); $('#nameInput'
 $('#nameInput').addEventListener('keydown', e => { if (e.key === 'Enter') $('#addBtn').click(); });
 $('#bulkBtn').onclick = () => { addLines($('#bulk').value.split(/\n+/)); $('#bulk').value = ''; };
 $('#clearBtn').onclick = () => { S.people = []; S.links = []; msg(''); renderSetup(); save(); };
-document.querySelectorAll('.mode').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; renderSetup(); save(); });
+document.querySelectorAll('.mode[data-mode]').forEach(b => b.onclick = () => { S.mode = b.dataset.mode; renderSetup(); save(); });
+document.querySelectorAll('.stylebtn').forEach(b => b.onclick = () => { S.style = b.dataset.style; renderSetup(); save(); });
 $('#spare').onchange = e => { S.spare = e.target.value; renderPlan(); save(); };
 $('#title').addEventListener('input', save);
 $('#title').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
@@ -474,13 +503,14 @@ function buildBoard() {
 let bowls = {}, raf = 0, agitate = null;
 function buildBowls() {
   const wrap = $('#bowls'); wrap.innerHTML = ''; bowls = {};
-  const pots = ['A', 'M', 'F'].filter(p => S.slots.some(s => s.pot === p));
+  const rest = S.slots.slice(S.idx);
+  const pots = ['A', 'M', 'F'].filter(p => rest.some(s => s.pot === p));
   const size = pots.length > 1 ? 180 : 290;
   pots.forEach(pot => {
     const col = el('div', 'pot'), bowl = el('div', 'bowl'), lab = el('div', 'pot-label');
     bowl.style.width = bowl.style.height = size + 'px';
     col.append(bowl, el('div', 'pedestal'), lab); wrap.append(col);
-    const people = S.slots.filter(s => s.pot === pot).map(s => s.person);
+    const people = rest.filter(s => s.pot === pot).map(s => s.person);
     const r = Math.round(Math.max(7, Math.min(size * 0.075, size / Math.sqrt(people.length) * 0.27)));
     const balls = people.map(p => {
       const e = el('div', 'ball g-' + p.g); e.style.width = e.style.height = 2 * r + 'px'; bowl.append(e);
@@ -521,6 +551,78 @@ function loop() {
   }
   raf = requestAnimationFrame(loop);
 }
+
+/* ---------- wheel ---------- */
+const TAU = Math.PI * 2;
+const PAL = { A: ['#45a6e3', '#ed8320', '#3ebba1', '#24406a'], M: ['#45a6e3', '#24406a', '#3ebba1', '#2f7fb8'], F: ['#ed8320', '#7a3d0a', '#f2a35a', '#b85d0e'] };
+const LIGHT = ['#f2a35a', '#3ebba1', '#45a6e3', '#ed8320'];
+const W = { lists: {}, pot: null, rot: 0 };
+function buildWheel() {
+  W.lists = {};
+  for (const s of S.slots.slice(S.idx)) (W.lists[s.pot] = W.lists[s.pot] || []).push(s.person);
+  for (const k in W.lists) W.lists[k] = shuffle(W.lists[k]);
+  W.pot = S.idx < S.slots.length ? S.slots[S.idx].pot : (Object.keys(W.lists)[0] || 'A');
+  drawWheel();
+}
+function wheelPotFor() { return S.idx < S.slots.length ? S.slots[S.idx].pot : W.pot; }
+function drawWheel() {
+  const cv = $('#wheel'), wrap = $('#wheelWrap'), size = wrap.clientWidth || 340, dpr = devicePixelRatio || 1;
+  cv.width = cv.height = Math.round(size * dpr);
+  const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const list = W.lists[W.pot] || [], n = list.length, R = size / 2, a = TAU / Math.max(n, 1), pal = PAL[W.pot] || PAL.A;
+  c.clearRect(0, 0, size, size);
+  if (!n) { c.fillStyle = '#13233b'; c.beginPath(); c.arc(R, R, R, 0, TAU); c.fill(); }
+  list.forEach((p, i) => {
+    let col = pal[i % pal.length];
+    if (n > 1 && i === n - 1 && col === pal[0]) col = pal[2];
+    c.fillStyle = col; c.beginPath(); c.moveTo(R, R); c.arc(R, R, R, i * a, (i + 1) * a); c.closePath(); c.fill();
+    if (n > 1) { c.strokeStyle = 'rgba(11,21,36,.35)'; c.lineWidth = 1.5; c.stroke(); }
+    c.save(); c.translate(R, R); c.rotate((i + .5) * a);
+    const maxW = R * 0.66;
+    let fs = Math.min(24, Math.max(10, a * R * 0.5));
+    c.font = `700 ${fs}px "Avenir Next","Segoe UI",Helvetica,Arial,sans-serif`;
+    let txt = p.n.toUpperCase();
+    while (c.measureText(txt).width > maxW && fs > 10) { fs--; c.font = `700 ${fs}px "Avenir Next","Segoe UI",Helvetica,Arial,sans-serif`; }
+    while (c.measureText(txt).width > maxW && txt.length > 3) txt = txt.slice(0, -2) + '…';
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    const light = LIGHT.includes(col);
+    c.fillStyle = light ? '#0b1524' : '#fff';
+    c.shadowColor = light ? 'transparent' : 'rgba(0,0,0,.35)'; c.shadowBlur = 3;
+    c.fillText(txt, R - 18, 0);
+    c.restore();
+  });
+  cv.style.transform = `rotate(${W.rot}rad)`;
+  // tabs + count
+  const pots = ['A', 'M', 'F'].filter(k => W.lists[k]);
+  $('#potTabs').innerHTML = pots.length > 1 ? pots.map(k => `<span class="pot-tab${k === W.pot ? ' act' : ''}">${POT_NAME[k]}<b>${W.lists[k].length}</b></span>`).join('') : '';
+  $('#wheelLeft').textContent = `${n} ${n === 1 ? 'name' : 'names'} on the wheel`;
+}
+function spinTo(person) {
+  return new Promise(res => {
+    const list = W.lists[W.pot], n = list.length, a = TAU / n, i = list.indexOf(person);
+    const target = (i + 0.5 + (Math.random() - .5) * 0.7) * a;
+    const start = W.rot, delta = (((-target - start) % TAU) + TAU) % TAU;
+    const end = start + (S.fast || reduce ? 3 : 6) * TAU + delta, dur = D(5200);
+    const segAt = r => Math.floor(((((-r) % TAU) + TAU) % TAU) / a);
+    let last = segAt(start); const t0 = performance.now(), cv = $('#wheel'), ptr = $('#pointer');
+    const f = now => {
+      const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 4);
+      W.rot = start + (end - start) * e; cv.style.transform = `rotate(${W.rot}rad)`;
+      const sg = segAt(W.rot);
+      if (sg !== last) { last = sg; sfx.tick(); ptr.animate([{ transform: 'rotate(-22deg)' }, { transform: 'rotate(0deg)' }], { duration: 110, easing: 'ease-out' }); }
+      if (t < 1) requestAnimationFrame(f); else { W.rot = ((W.rot % TAU) + TAU) % TAU; res(); }
+    };
+    requestAnimationFrame(f);
+  });
+}
+function showStyle() {
+  const wheel = S.style === 'wheel';
+  $('#bowls').style.display = wheel ? 'none' : '';
+  $('#wheelArea').classList.toggle('on', wheel);
+  if (wheel) { bowls = {}; $('#bowls').innerHTML = ''; buildWheel(); } else buildBowls();
+}
+$('#hub').onclick = () => drawNext();
+addEventListener('resize', () => { if (S.style === 'wheel' && $('#stage').classList.contains('on')) drawWheel(); });
 
 /* ---------- sound (generated, no files needed) ---------- */
 const sfx = (() => {
@@ -563,6 +665,10 @@ const sfx = (() => {
       [261.63, 329.63, 392, 523.25, 659.25].forEach(f => [-7, 7].forEach(dt => tone(a, lp, 'sawtooth', f, t + 0.02, 0.03, 0.1, 2.2, dt)));
       [1046.5, 1318.5, 1568, 2093].forEach((f, i) => tone(a, a.destination, 'sine', f, t + 0.06 + i * 0.07, 0.045, 0.02, 1.2));
     },
+    tick() {
+      const a = ok(); if (!a) return; const t = a.currentTime;
+      tone(a, a.destination, 'square', 1500, t, 0.05, 0.002, 0.03);
+    },
     ding() {
       const a = ok(); if (!a) return; const t = a.currentTime;
       tone(a, a.destination, 'sine', 880, t, 0.12, 0.01, 0.5); tone(a, a.destination, 'sine', 1318.5, t + 0.12, 0.12, 0.01, 0.8);
@@ -600,41 +706,54 @@ async function drawNext() {
   const slot = S.slots[S.idx], p = slot.person, g = slot.group, B = bowls[slot.pot];
   const pos = g.kind === 'key' ? ` · Partner for ${g.members[0].n}` : (g.members.length === 1 ? '' : ` · ${['First', 'Second', 'Third'][g.filled]} name`);
 
-  // churn the right pot
-  B.el.classList.add('live'); agitate = slot.pot; sfx.roll(D(1100) / 1000);
-  await wait(1100); agitate = null; B.el.classList.remove('live');
-
-  // lift the highest matching ball out
-  const cands = B.balls.filter(b => b.g === p.g).sort((a, b) => a.y - b.y);
-  const ball = cands[0]; B.balls.splice(B.balls.indexOf(ball), 1); updatePotLabels();
-  const br = ball.e.getBoundingClientRect(); ball.e.remove();
   const cx = innerWidth / 2, cy = innerHeight / 2, overlay = $('#overlay');
-  const rays = el('div', 'fx rays g-' + p.g), fly = el('div', 'fx flyball g-' + p.g);
-  fly.innerHTML = '<div class="half top"></div><div class="half bot"></div>';
-  document.body.append(rays, fly);
-  const s0 = br.width / 220, dx0 = br.left + br.width / 2 - cx, dy0 = br.top + br.height / 2 - cy;
-  sfx.whoosh(D(1000) / 1000);
-  overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D(600), fill: 'forwards' });
-  await anim(fly, [
-    { transform: T(dx0, dy0, s0) },
-    { transform: T(dx0 * 0.4, dy0 * 0.4 - 120, 0.7, 'rotate(200deg)'), offset: .55 },
-    { transform: T(0, 0, 1, 'rotate(360deg)') }
-  ], 1000);
+  const rays = el('div', 'fx rays g-' + p.g); let fly = null;
+  if (S.style === 'wheel') {
+    if (W.pot !== slot.pot) { W.pot = slot.pot; drawWheel(); await wait(300); }
+    sfx.whoosh(0.4);
+    await spinTo(p);
+    $('#wheelWrap').classList.add('win'); await wait(900); $('#wheelWrap').classList.remove('win');
+    document.body.append(rays);
+    overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D(400), fill: 'forwards' });
+    await wait(250);
+  } else {
+    // churn the right pot
+    B.el.classList.add('live'); agitate = slot.pot; sfx.roll(D(1100) / 1000);
+    await wait(1100); agitate = null; B.el.classList.remove('live');
 
-  // suspense shake
-  const shake = [];
-  for (let i = 0; i < 9; i++) shake.push({ transform: T(i % 2 ? 7 : -7, (i % 3 - 1) * 3, 1 + i * 0.01, 'rotate(360deg)') });
-  shake.push({ transform: T(0, 0, 1.08, 'rotate(360deg)') });
-  await anim(fly, shake, 500, 'linear');
+    // lift the highest matching ball out
+    const cands = B.balls.filter(b => b.g === p.g).sort((a, b) => a.y - b.y);
+    const ball = cands[0]; B.balls.splice(B.balls.indexOf(ball), 1); updatePotLabels();
+    const br = ball.e.getBoundingClientRect(); ball.e.remove();
+    fly = el('div', 'fx flyball g-' + p.g);
+    fly.innerHTML = '<div class="half top"></div><div class="half bot"></div>';
+    document.body.append(rays, fly);
+    const s0 = br.width / 220, dx0 = br.left + br.width / 2 - cx, dy0 = br.top + br.height / 2 - cy;
+    sfx.whoosh(D(1000) / 1000);
+    overlay.animate([{ opacity: 0 }, { opacity: 1 }], { duration: D(600), fill: 'forwards' });
+    await anim(fly, [
+      { transform: T(dx0, dy0, s0) },
+      { transform: T(dx0 * 0.4, dy0 * 0.4 - 120, 0.7, 'rotate(200deg)'), offset: .55 },
+      { transform: T(0, 0, 1, 'rotate(360deg)') }
+    ], 1000);
+
+    // suspense shake
+    const shake = [];
+    for (let i = 0; i < 9; i++) shake.push({ transform: T(i % 2 ? 7 : -7, (i % 3 - 1) * 3, 1 + i * 0.01, 'rotate(360deg)') });
+    shake.push({ transform: T(0, 0, 1.08, 'rotate(360deg)') });
+    await anim(fly, shake, 500, 'linear');
+  }
 
   // crack it open
   sfx.reveal();
   const flash = el('div', 'flashfx'); document.body.append(flash);
   flash.animate([{ opacity: .85 }, { opacity: 0 }], { duration: D(700), fill: 'forwards' }).finished.then(() => flash.remove());
-  const [top, bot] = fly.children;
-  const openOpts = { duration: D(900), easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' };
-  top.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-50px,-280px) rotate(-35deg)', opacity: 0 }], openOpts);
-  bot.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(50px,280px) rotate(30deg)', opacity: 0 }], openOpts);
+  if (fly) {
+    const [top, bot] = fly.children;
+    const openOpts = { duration: D(900), easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'forwards' };
+    top.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(-50px,-280px) rotate(-35deg)', opacity: 0 }], openOpts);
+    bot.animate([{ transform: 'none', opacity: 1 }, { transform: 'translate(50px,280px) rotate(30deg)', opacity: 0 }], openOpts);
+  }
   burst(cx, cy, 44, p.g);
   rays.animate([{ opacity: 0, transform: 'translate(-50%,-50%) rotate(0deg) scale(.6)' },
                 { opacity: 1, transform: 'translate(-50%,-50%) rotate(30deg) scale(1)' }], { duration: D(1400), fill: 'forwards', easing: 'ease-out' });
@@ -662,7 +781,12 @@ async function drawNext() {
   overlay.animate([{ opacity: 1 }, { opacity: 0 }], { duration: D(750), fill: 'forwards' });
   await anim(nm, [{ opacity: 1, transform: T(0, 0, 1) }, { opacity: 1, transform: T(dx, dy, sc) }], 750, 'cubic-bezier(.6,0,.2,1)');
   slot.el.textContent = p.n; slot.el.title = p.n; slot.el.className = 'slot filled g-' + p.g;
-  nm.remove(); tag.remove(); rays.remove(); fly.remove();
+  nm.remove(); tag.remove(); rays.remove(); if (fly) fly.remove();
+  if (S.style === 'wheel') {
+    const L = W.lists[slot.pot]; L.splice(L.indexOf(p), 1);
+    if (S.idx + 1 < S.slots.length) W.pot = S.slots[S.idx + 1].pot;
+    drawWheel();
+  }
   g.filled++;
   if (g.filled === g.members.length) { g.card.classList.add('done'); sfx.ding(); }
   S.idx++;
@@ -694,13 +818,15 @@ function updateControls() {
   $('#autoBtn').textContent = 'Auto: ' + (S.auto ? 'on' : 'off'); $('#autoBtn').classList.toggle('on', S.auto);
   $('#fastBtn').textContent = 'Speed: ' + (S.fast ? 'quick' : 'cinematic'); $('#fastBtn').classList.toggle('on', S.fast);
   $('#soundBtn').textContent = 'Sound: ' + (S.sound ? 'on' : 'off'); $('#soundBtn').classList.toggle('on', S.sound);
+  $('#styleBtn').textContent = 'Style: ' + (S.style === 'wheel' ? 'wheel' : 'hat'); $('#styleBtn').disabled = S.busy;
+  $('#hub').disabled = S.busy || done;
   $('#redrawBtn').disabled = $('#editBtn').disabled = S.busy;
 }
 function newDraw() {
   const hat = hatPlayers();
   S.groups = makeGroups(shuffle(hat.filter(p => p.g === 'M')), shuffle(hat.filter(p => p.g === 'F')));
   S.idx = 0; $('#done').classList.remove('on');
-  buildBoard(); buildBowls(); updateControls();
+  buildBoard(); updateControls(); showStyle();
   if (!S.slots.length) finale();
 }
 $('#startBtn').onclick = () => {
@@ -712,6 +838,7 @@ $('#drawBtn').onclick = drawNext;
 $('#autoBtn').onclick = () => { S.auto = !S.auto; updateControls(); if (S.auto) drawNext(); };
 $('#fastBtn').onclick = () => { S.fast = !S.fast; updateControls(); };
 $('#soundBtn').onclick = () => { S.sound = !S.sound; updateControls(); };
+$('#styleBtn').onclick = () => { if (S.busy) return; S.style = S.style === 'wheel' ? 'hat' : 'wheel'; save(); showStyle(); updateControls(); };
 $('#redrawBtn').onclick = () => { S.auto = false; newDraw(); };
 $('#editBtn').onclick = () => { S.auto = false; $('#stage').classList.remove('on'); $('#setup').style.display = ''; renderSetup(); };
 $('#copyBtn').onclick = () => {
