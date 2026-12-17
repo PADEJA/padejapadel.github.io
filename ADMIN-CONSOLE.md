@@ -25,6 +25,7 @@ all of them. It does not sign you out of the phone apps.
 | Devices | Court tablets and clubhouse kiosks | Super-admins |
 | Host console | Create and run any competition | Super-admins |
 | Club console | Run a club's competitions | That club's organisers, and super-admins |
+| Tournaments | Build, brand and run Americano, Mexicano, Mixicano, knockout and custom tournaments, with a live page for phones and the clubhouse TV | Organisers of a club that has the Tournament Builder switched on, and super-admins. Super-admins switch it on per club at the bottom of the Tournaments page |
 | Host manager | Competitions you host yourself | Anyone signed in (you only see your own) |
 | Scorer | Enter scores | Anyone signed in (you only see events you were added to) |
 | Court booking | Courts, prices, bookings and members | That club's booking admins, and super-admins |
@@ -171,3 +172,9 @@ git push
 - For super-admins, **Tablet screens** moved from the menu to a tab under **Devices**. Club staff still have it in their menu.
 - **Kiosk offers** added: super-admins under **Devices**, club staff in their menu.
 - **Devices → Kiosks → Manage** has **Take a screenshot** and **Restart the kiosk app** (needs kiosk app 1.0.10).
+
+## What changed on 17 December 2026
+
+- New **Tournaments** page. Clubs with the Tournament Builder switched on (and super-admins) can create Americano, Mexicano, Mixicano, knockout and custom tournaments, add players, make the pairings or the draw, enter scores, and design a live page with their logos and sponsors.
+- Each tournament has a public page at `app.padeja.com/t.html?c=` followed by its join code. Add `&view=tv` for a clubhouse TV.
+- Super-admins switch the Tournament Builder on or off for each club at the bottom of the Tournaments page.

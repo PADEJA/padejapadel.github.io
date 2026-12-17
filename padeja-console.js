@@ -41,6 +41,8 @@
     { id: 'devices', href: 'padeja-admin.html#tablets', label: 'Devices', blurb: 'Court tablets and clubhouse kiosks', open: isSA },
     { id: 'host-console', href: 'host-console.html', label: 'Host console', blurb: 'Create and run any competition', open: isSA },
     { id: 'clubconsole', href: 'clubconsole.html', label: 'Club console', blurb: 'Run your club’s competitions', open: function (a) { return has(a.organiser_clubs); } },
+    { id: 'tournament-builder', href: 'tournament-builder.html', label: 'Tournaments', blurb: 'Build and run branded Americano, Mexicano, knockout and custom tournaments',
+      open: function (a) { return isSA(a) || has(a.tournament_builder_clubs) || has(a.tournament_builder_locked); } },
     { id: 'hostmanager', href: 'hostmanager.html', label: 'Host manager', blurb: 'Competitions you host: entries, payments and results', open: anyone,
       nav: function (a) { return isSA(a) || a.hosting_count > 0; } },
     { id: 'scorer', href: 'scorer.html', label: 'Scorer', blurb: 'Enter scores for your events', open: anyone,
