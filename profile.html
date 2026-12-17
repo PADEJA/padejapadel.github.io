@@ -261,7 +261,18 @@
   const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im9kcmNraXJuamF2ZnB0bGZ5Z2JvIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzk1MzY3MzQsImV4cCI6MjA5NTExMjczNH0.rjoAQhEaTw6Sp-nGrQmYYvLdVKD7ewrKwG1PmMbyYgo";
 
   const params = new URLSearchParams(window.location.search);
-  const userId = params.get("user");
+  const rawUserId = params.get("user");
+  // Only accept a UUID: the id is put into API URLs and the page.
+  const userId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawUserId || '') ? rawUserId : null;
+
+  // Escape player-entered text before it goes into innerHTML.
+  function esc(v) {
+    return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  }
+  // Only allow http(s) links from profile fields (blocks javascript: URLs).
+  function safeUrl(v) {
+    try { const u = new URL(String(v || '')); return (u.protocol === 'https:' || u.protocol === 'http:') ? u.href : ''; } catch (e) { return ''; }
+  }
 
   // Open the app via its custom scheme, but fall back to the store if the app
   // isn't installed. A raw custom scheme otherwise dead-ends in Safari with
@@ -331,7 +342,7 @@
     try {
       // Fetch profile and match history in parallel
       const [profiles, matches] = await Promise.all([
-        fetchJSON(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}&select=*`),
+        fetchJSON(`${SUPABASE_URL}/rest/v1/profiles?id=eq.${userId}&select=id,display_name,avatar_url,level,club_name,location,court_side,bio,instagram_url,facebook_url,tiktok_url,website_url`),
         fetchJSON(`${SUPABASE_URL}/rest/v1/match_results?or=(team_a_player1_id.eq.${userId},team_a_player2_id.eq.${userId},team_b_player1_id.eq.${userId},team_b_player2_id.eq.${userId})&select=*&order=played_at.desc&limit=10`)
       ]);
 
@@ -343,7 +354,7 @@
       }
 
       // Update page title
-      document.title = `${profile.display_name} — Padeja`;
+      document.title = `${profile.display_name || 'Padeja Player'} — Padeja`;
 
       // Calculate stats
       const totalMatches = matches.length;
@@ -353,10 +364,11 @@
       const winRate = totalMatches > 0 ? Math.round((wins / totalMatches) * 100) : 0;
 
       // Hero
-      const avatarHtml = profile.avatar_url
-        ? `<img class="avatar" src="${profile.avatar_url}" alt="${profile.display_name}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
+      const avatarUrl = safeUrl(profile.avatar_url);
+      const avatarHtml = avatarUrl
+        ? `<img class="avatar" src="${esc(avatarUrl)}" alt="${esc(profile.display_name)}" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
         : '';
-      const placeholderHtml = `<div class="avatar-placeholder" style="${profile.avatar_url ? 'display:none' : ''}">🎾</div>`;
+      const placeholderHtml = `<div class="avatar-placeholder" style="${avatarUrl ? 'display:none' : ''}">🎾</div>`;
       const levelHtml = profile.level ? `<div class="level-badge">${parseFloat(profile.level).toFixed(1)}</div>` : '';
 
       const metaParts = [];
@@ -366,7 +378,7 @@
 
       const metaHtml = metaParts.map((p, i) => `
         ${i > 0 ? '<div class="meta-dot"></div>' : ''}
-        <span>${p}</span>`).join('');
+        <span>${esc(p)}</span>`).join('');
 
       const deepLink = `padejafeed://profile?user=${userId}`;
 
@@ -376,9 +388,9 @@
           ${placeholderHtml}
           ${levelHtml}
         </div>
-        <div class="display-name">${profile.display_name || 'Padeja Player'}</div>
+        <div class="display-name">${esc(profile.display_name || 'Padeja Player')}</div>
         ${metaParts.length > 0 ? `<div class="profile-meta">${metaHtml}</div>` : ''}
-        ${profile.bio ? `<div class="bio">${profile.bio}</div>` : ''}
+        ${profile.bio ? `<div class="bio">${esc(profile.bio)}</div>` : ''}
         <button class="open-btn" onclick="openInApp('${deepLink}')">🎾 Open in Padeja</button>`;
 
       // Main content
@@ -403,10 +415,10 @@
 
       // Detail chips
       const chips = [];
-      if (profile.court_side) chips.push(`<div class="chip teal">🎾 ${profile.court_side}</div>`);
+      if (profile.court_side) chips.push(`<div class="chip teal">🎾 ${esc(profile.court_side)}</div>`);
       if (profile.level) chips.push(`<div class="chip teal">Level ${parseFloat(profile.level).toFixed(1)}</div>`);
-      if (profile.club_name) chips.push(`<div class="chip">🏟 ${profile.club_name}</div>`);
-      if (profile.location) chips.push(`<div class="chip">📍 ${profile.location}</div>`);
+      if (profile.club_name) chips.push(`<div class="chip">🏟 ${esc(profile.club_name)}</div>`);
+      if (profile.location) chips.push(`<div class="chip">📍 ${esc(profile.location)}</div>`);
 
       if (chips.length > 0) {
         mainHtml += `<div class="detail-chips">${chips.join('')}</div>`;
@@ -414,10 +426,10 @@
 
       // Social links
       const socials = [];
-      if (profile.instagram_url) socials.push(`<a class="social-link" href="${profile.instagram_url}" target="_blank">📸 Instagram</a>`);
-      if (profile.facebook_url) socials.push(`<a class="social-link" href="${profile.facebook_url}" target="_blank">👤 Facebook</a>`);
-      if (profile.tiktok_url) socials.push(`<a class="social-link" href="${profile.tiktok_url}" target="_blank">🎵 TikTok</a>`);
-      if (profile.website_url) socials.push(`<a class="social-link" href="${profile.website_url}" target="_blank">🌐 Website</a>`);
+      if (safeUrl(profile.instagram_url)) socials.push(`<a class="social-link" href="${esc(safeUrl(profile.instagram_url))}" target="_blank" rel="noopener noreferrer">📸 Instagram</a>`);
+      if (safeUrl(profile.facebook_url)) socials.push(`<a class="social-link" href="${esc(safeUrl(profile.facebook_url))}" target="_blank" rel="noopener noreferrer">👤 Facebook</a>`);
+      if (safeUrl(profile.tiktok_url)) socials.push(`<a class="social-link" href="${esc(safeUrl(profile.tiktok_url))}" target="_blank" rel="noopener noreferrer">🎵 TikTok</a>`);
+      if (safeUrl(profile.website_url)) socials.push(`<a class="social-link" href="${esc(safeUrl(profile.website_url))}" target="_blank" rel="noopener noreferrer">🌐 Website</a>`);
 
       if (socials.length > 0) {
         mainHtml += `<div class="social-links">${socials.join('')}</div>`;
@@ -438,10 +450,10 @@
             <div class="match-card">
               <div class="match-result ${resultClass}">${result}</div>
               <div class="match-info">
-                <div class="match-teams">vs ${oppTeam || 'Unknown'}</div>
+                <div class="match-teams">vs ${esc(oppTeam || 'Unknown')}</div>
                 <div class="match-date">${formatDate(m.played_at)}</div>
               </div>
-              <div class="match-score">${score}</div>
+              <div class="match-score">${esc(score)}</div>
             </div>`;
         }).join('');
       } else {
