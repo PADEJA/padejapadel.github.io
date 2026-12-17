@@ -335,6 +335,11 @@
     <div class="field"><label for="kNick">Nickname</label><input id="kNick" maxlength="60" placeholder="e.g. Bar TV"></div>
     <div class="field"><label for="kActive">Active</label><select id="kActive"><option value="true">Active</option><option value="false">Disabled (no updates)</option></select></div>
   </div>
+  <div class="field hidden" id="kCourtField">
+    <label for="kCourt">Court video on this TV</label>
+    <select id="kCourt"><option value="courtmaster">CourtMaster</option><option value="test">CourtMaster + Swift Court test tile</option><option value="swift">Swift Court</option></select>
+    <div class="mini" id="kCourtNote"></div>
+  </div>
   <div class="field"><label for="kSerial">Serial number</label><input id="kSerial" maxlength="80" autocomplete="off"></div>
   <div class="field"><label for="kTarget">Target version (this kiosk only)</label><select id="kTarget"></select></div>
   <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:-2px 0 14px">
@@ -1098,6 +1103,7 @@ function openKiosk(id){
   $('kNotes').value = d.notes || '';
   $('kMsg').textContent = '';
   openKioskRemote(d);
+  openKioskCourt(d);
   $('kDlg').showModal();
 }
 
@@ -1148,6 +1154,35 @@ async function sendKioskCommand(kind){
   }catch(e){ $('kCmdNote').textContent = 'Could not send: ' + e.message; }
   b.disabled = false;
 }
+// ---- where this TV gets court video (Swift Court; only for accounts the database lists for it) ----
+async function openKioskCourt(d){
+  S.kioskCourt = null;
+  $('kCourtField').classList.add('hidden');
+  if(!S.swift) return;
+  try{
+    var clubs = await rpc('court_video_clubs');
+    if(!S.kioskEditing || S.kioskEditing.id !== d.id) return;
+    clubs.forEach(function(c){ c.tvs.forEach(function(tv){ if(tv.id === d.id) S.kioskCourt = { tv: tv, box: c.box_id }; }); });
+    var court = S.kioskCourt; if(!court) return;   // this club shows no court cameras
+    var ready = !!court.box && court.tv.can_switch;
+    Array.prototype.forEach.call($('kCourt').options, function(o){ o.disabled = !ready && o.value !== 'courtmaster' && o.value !== court.tv.source; });
+    $('kCourt').value = court.tv.source;
+    $('kCourtNote').textContent = !court.tv.can_switch ? 'This TV needs the app update before it can use Swift Court.'
+      : !court.box ? 'Link a connector to this club first (Devices, Swift Court).'
+      : 'Only this TV changes, the next time it shows its home screen. Press Save.';
+    $('kCourtField').classList.remove('hidden');
+  }catch(e){ /* the rest of the kiosk window still works */ }
+}
+async function saveKioskCourt(d){
+  var court = S.kioskCourt;
+  if(!court || $('kCourt').value === court.tv.source) return;
+  try{ await rpc('court_admin_set_tv_source', { p_device: d.id, p_source: $('kCourt').value }); }
+  catch(e){
+    var said = /"message":"((?:[^"\\]|\\.)*)"/.exec(e.message);
+    throw new Error(said ? said[1] : e.message);
+  }
+  court.tv.source = $('kCourt').value;
+}
 async function saveKiosk(){
   var d = S.kioskEditing; if(!d) return;
   var v = $('kTarget').value || null;
@@ -1156,6 +1191,7 @@ async function saveKiosk(){
     var patch = { nickname: $('kNick').value.trim() || null, notes: $('kNotes').value.trim() || null,
       active: $('kActive').value === 'true', target_version_name: v };
     if(!$('kSerial').disabled) patch.serial_typed = $('kSerial').value.trim() || null;
+    await saveKioskCourt(d);   // first: if the switch is refused, say so and change nothing
     await rpc('kiosk_admin_update_device', { p_device_id: d.id, p_patch: patch });
     $('kDlg').close(); await refresh();
   }catch(e){ $('kMsg').textContent = 'Could not save: ' + e.message; }
@@ -1502,7 +1538,7 @@ function wire(){
   wire();
   S.access = await PJ.require('home');
   // shown only to accounts the database lists for Swift Court
-  if(S.access.is_super_admin) PJ.sb.rpc('court_video_admin').then(function(r){ if(r.data === true) $('swiftTab').classList.remove('hidden'); });
+  if(S.access.is_super_admin) PJ.sb.rpc('court_video_admin').then(function(r){ if(r.data === true){ S.swift = true; $('swiftTab').classList.remove('hidden'); } });
   $('appView').classList.remove('hidden');
   renderHome(); route();
 })();
