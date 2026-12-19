@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>support:loading</title>
+<!--
+  "Show your support" for a club campaign, used in two places:
+    kiosk-support.html?name=<exact club name>             the panel on the clubhouse kiosk home screen (kiosk 1.0.18+)
+    kiosk-support.html?name=<exact club name>&view=full   the full-screen page (kiosk "press OK", and the idle display)
+  The page title says whether there is a campaign to show ("support:1" / "support:0") and a framing page is told the
+  same, so both hide it when there is none. TO TAKE A CAMPAIGN DOWN set on:false below, or give it an `until` date.
+  Colours and fonts: DESIGN.md, clubhouse display palette.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@600;700;800&family=Hanken+Grotesk:wght@400;600;700&display=swap">
+<style>
+  :root{ --bg:#0A111E; --panel2:#152540; --ink:#EDF3FC; --muted:#93A7C2; --brand:#3BC8F5; --gold:#F2C14E; --green:#3DE39E;
+    --display:"Saira","Hanken Grotesk",system-ui,sans-serif; --body:"Hanken Grotesk",system-ui,sans-serif; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;color:var(--ink);font-family:var(--body);background:transparent}
+  #strip,#full{display:none;height:100vh}
+  img{display:block;image-rendering:pixelated}
+
+  /* home screen panel */
+  #strip{align-items:center;gap:2.5vw}
+  #strip img{height:100vh;width:100vh;flex:none;border-radius:6vh}
+  #strip .txt{flex:1;min-width:0}
+  #strip h1{font-family:var(--display);font-size:14vh;line-height:1.15;font-weight:700}
+  #strip p{font-size:10.5vh;line-height:1.3;color:var(--muted);margin-top:4vh}
+  #strip .url{font-size:9.5vh;color:var(--brand);margin-top:5vh}
+
+  /* full screen */
+  body.full{background:var(--bg)}
+  #full{align-items:center;gap:5vw;padding:5vh 5vw;background:radial-gradient(circle at 80% 20%,var(--panel2) 0%,var(--bg) 60%)}
+  #full .copy{flex:1;min-width:0}
+  #full .eyebrow{display:inline-block;background:var(--gold);color:var(--bg);font-family:var(--display);font-weight:800;
+    letter-spacing:.2em;font-size:2.6vh;padding:1vh 1.6vw;border-radius:99px}
+  #full h1{font-family:var(--display);font-size:8vh;line-height:1.08;margin:3vh 0 2vh;font-weight:800}
+  #full p{font-size:3.3vh;color:var(--muted);line-height:1.4}
+  #full p b{color:var(--ink)}
+  #full ol{list-style:none;margin-top:3.5vh}
+  #full li{display:flex;align-items:center;gap:1.2vw;font-size:3.1vh;margin-bottom:1.6vh}
+  #full li i{font-style:normal;font-weight:700;width:5.4vh;height:5.4vh;border-radius:50%;background:var(--green);color:var(--bg);
+    display:flex;align-items:center;justify-content:center;flex:none}
+  #full .side{flex:none;text-align:center}
+  #full img{width:min(62vh,42vw);height:min(62vh,42vw);border-radius:2vh;animation:pulse 2.4s ease-in-out infinite}
+  #full .scan{font-family:var(--display);font-size:4.4vh;font-weight:800;color:var(--gold);margin-top:2.5vh;letter-spacing:.06em}
+  #full .url{font-size:2.5vh;color:var(--brand);margin-top:1vh}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(242,193,78,.75)}50%{box-shadow:0 0 0 2.4vh rgba(242,193,78,0)}}
+</style>
+</head>
+<body>
+<div id="strip">
+  <img data-qr alt="QR code: email your support">
+  <div class="txt">
+    <h1 data-t="headline"></h1>
+    <p data-t="short"></p>
+    <div class="url"><span data-t="url"></span></div>
+  </div>
+</div>
+<div id="full">
+  <div class="copy">
+    <span class="eyebrow" data-t="eyebrow"></span>
+    <h1 data-t="headline"></h1>
+    <p><span data-t="ask"></span> <b data-t="reference"></b></p>
+    <ol>
+      <li><i>1</i>Scan the code with your phone camera</li>
+      <li><i>2</i>Add your name, address and why the club matters to you</li>
+      <li><i>3</i>Press send. It takes a minute</li>
+    </ol>
+  </div>
+  <div class="side">
+    <img data-qr alt="QR code: email your support">
+    <div class="scan">SCAN TO SUPPORT</div>
+    <div class="url" data-t="url"></div>
+  </div>
+</div>
+<script>
+  // One entry per club, keyed on the club's name in lower case.
+  var CAMPAIGNS = {
+    'brentwood padel club': {
+      on: true,
+      until: '',   // last day it shows, as 'YYYY-MM-DD'; empty = until switched off
+      eyebrow: 'WE NEED YOUR SUPPORT',
+      headline: 'Show your support for Brentwood Padel Club',
+      short: 'Scan to email Brentwood Borough Council in support of our planning application 26/01219/FUL',
+      ask: 'Email Brentwood Borough Council in support of our planning application',
+      reference: '26/01219/FUL',
+      url: 'padeja.com/planning.html',
+      // email to Planning@brentwood.gov.uk, subject "Planning Application 26/01219/FUL"
+      qr: 'data:image/png;base64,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'
+    }
+  };
+
+  var params = new URLSearchParams(location.search);
+  var full = params.get('view') === 'full';
+  var campaign = CAMPAIGNS[(params.get('name') || '').trim().toLowerCase()];
+
+  function today() {
+    var d = new Date();
+    return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2);
+  }
+
+  function show() {
+    var on = !!campaign && campaign.on && (!campaign.until || today() <= campaign.until);
+    document.body.className = full ? 'full' : '';
+    document.getElementById('strip').style.display = on && !full ? 'flex' : 'none';
+    document.getElementById('full').style.display = on && full ? 'flex' : 'none';
+    if (on) {
+      document.querySelectorAll('[data-t]').forEach(function (e) { e.textContent = campaign[e.getAttribute('data-t')]; });
+      document.querySelectorAll('[data-qr]').forEach(function (e) { if (e.src !== campaign.qr) e.src = campaign.qr; });
+    }
+    document.title = 'support:' + (on ? 1 : 0);
+    if (window.parent !== window) window.parent.postMessage({ padejaSupport: on }, '*');
+  }
+
+  show();
+  setInterval(show, 60 * 1000);   // an `until` date takes effect without anyone touching the screen
+  // the home screen panel stays loaded for days: fetch the page again now and then so edits reach it
+  if (window.parent === window && !full) setInterval(function () { location.reload(); }, 10 * 60 * 1000);
+</script>
+</body>
+</html>
