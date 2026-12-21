@@ -2521,6 +2521,12 @@ var qrcode = function() {
     const SUPPORT_EVERY = 4;   // other boards between two showings
     const SUPPORT_CLUB = params.get('club') || (CLUB_ID ? '' : CLUB_NAME);
     let supportOn = false;
+    // While there is a campaign, show nothing but the campaign. Set false to mix it back in with the other boards.
+    const SUPPORT_ONLY = true;
+    // The GKR Autumn 2026 league has finished: no banner, tables, team spotlights or QR codes for it.
+    // Set false to bring them back. A later GKR league has another name and shows as usual.
+    const GKR_AUTUMN_FINISHED = true;
+    const FINISHED_NAME_RE = /GKR Autumn 2026/i;
     // A live board is hidden this many minutes after its last score update. An
     // abandoned/cancelled match stops sending updates, so it drops off on its own.
     // Tune from the URL with ?livemins=N (default 15).
@@ -2570,6 +2576,8 @@ var qrcode = function() {
     const $ = (id) => document.getElementById(id);
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+
+    if (GKR_AUTUMN_FINISHED) document.querySelector('.gkr-banner').style.display = 'none';
 
     async function api(path) {
       const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: HEADERS, cache: 'no-store' });
@@ -2658,14 +2666,15 @@ var qrcode = function() {
       try{
         const clubId = await resolveClubId();
         const comps = (await api('public_leagues_by_club?main_club_id=eq.'+encodeURIComponent(clubId)+'&select=*'))
-          .filter(c => !EXCLUDE_TOURNAMENT_IDS.has(c.id) && !EXCLUDE_NAME_RE.test(c.name||''));
+          .filter(c => !EXCLUDE_TOURNAMENT_IDS.has(c.id) && !EXCLUDE_NAME_RE.test(c.name||''))
+          .filter(c => !(GKR_AUTUMN_FINISHED && FINISHED_NAME_RE.test(c.name||'')));
         const compIds = comps.map(c=>c.id);
 
         const nb = [], nu = [];
         for (const c of comps){
           const open = (c.registration_status||'open')==='open';
           const active = open || isFutureOrToday(c.start_date);
-          if (active){
+          if (active && (!c.start_date || isFutureOrToday(c.start_date))){
             nu.push({ name:c.name, type:c.competition_type, date:fmtDate(c.start_date), open, code:c.registration_code, start:c.start_date||'9999' });
           }
           let groups = [];
@@ -2858,6 +2867,7 @@ var qrcode = function() {
     let baseBoards = [];
     function withSupport(list){
       if (!supportOn) return list;
+      if (SUPPORT_ONLY) return [{ support:true }];
       const out = [];
       list.forEach((b,i)=>{ if (i % SUPPORT_EVERY === 0) out.push({ support:true }); out.push(b); });
       return out.length ? out : [{ support:true }];
