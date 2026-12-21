@@ -117,6 +117,8 @@ It uses existing tokens only: snow in `ink`, a string of fairy lights in `danger
 gold `#F2C14E` on a `faint` wire, section labels in gold and "CLUBHOUSE DISPLAYS" in `danger`. The welcome line
 reads "Merry Christmas from <club>". The navy canvas, panels, tiles and club accent stay as they are.
 
+**Tournament page styles** (`t.html`, picked in the Tournament Builder; a club can set its default). Ready-made looks: Padeja (`brand`), Championship (`draw` gold), Fresh (`win`), Club teal (`teal`), and seasonal Festive, Spring, Summer, Autumn and Halloween, plus "Season of the year", which picks by date (Festive 1 Dec to 6 Jan, Halloween 17 to 31 Oct, Spring Mar to May, Summer Jun to Aug, Autumn Sep to Nov, otherwise Padeja). Each sets the page accent and a soft glow made from a token at 13 to 22% opacity on the core canvas, with a few slow particles behind the boxes: Festive has `draw` accent, snow in `ink` and fairy lights in `danger` / `success` / gold `#F2C14E` on a `faint` wire (the kiosk Christmas theme); Spring has `green` accent with petals in `ink` and `green`; Summer has `draw` accent with rising `draw` sparks and an `orange` glow; Autumn has `orange` accent with leaves in `orange`, `draw` and `loss`; Halloween has `orange` accent, a violet `#A98BEE` glow and violet bats. Canvas, cards, text and the scoring colours never change, and motion stops for people who ask their device for reduced motion.
+
 ### 3.6 Public web (`index`, `get`, `padeja-home`)
 The public pages use the **scoring variant** (3.2): navy `#0D1B2A`, panels `#12243A` /
 `#0F1E30`, teal `#00D4AA`, sky `#00A8FF`, coral `#FF6B6B`, gold `#FFD54A`, text `#EAF2FF`,

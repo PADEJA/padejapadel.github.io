@@ -116,6 +116,16 @@
   .swatches{display:flex;gap:8px;flex-wrap:wrap}
   .sw{width:34px;height:34px;border-radius:50%;border:2px solid var(--border);cursor:pointer}
   .sw.on{border-color:var(--text);box-shadow:0 0 0 2px var(--bg) inset}
+  .styles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin-bottom:8px}
+  .sty{position:relative;text-align:left;border:2px solid var(--border);border-radius:var(--radius);padding:44px 12px 10px;cursor:pointer;color:var(--text);overflow:hidden;font:inherit}
+  .sty.on{border-color:var(--text)}
+  .sty b{display:block;font-weight:800;font-size:14px}
+  .sty span{display:block;font-size:12px;color:var(--secondary);margin-top:2px}
+  .sty i{position:absolute;left:12px;top:12px;width:22px;height:22px;border-radius:50%}
+  .sty em{position:absolute;right:10px;top:10px;font-style:normal;font-size:10px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--secondary)}
+  .clockrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+  .clockt{font-family:var(--head,inherit);font-weight:900;font-size:34px;font-variant-numeric:tabular-nums;min-width:110px}
+  .clockt.run{color:var(--brand)} .clockt.done{color:var(--loss)}
   .sp-row{display:grid;grid-template-columns:64px 1fr 1fr auto;gap:8px;align-items:center;margin-bottom:8px}
   .sp-row img{width:64px;height:40px;object-fit:contain;background:var(--deep);border-radius:6px}
   .canvas-wrap{background:var(--deep);border:1px solid var(--border);border-radius:var(--radius);padding:8px;overflow:hidden}
@@ -264,6 +274,12 @@
     <div id="pageView" class="hidden">
       <div class="err" id="pageMsg"></div>
       <div class="card">
+        <h2>Ready-made style</h2>
+        <p class="sub">One tap sets the colours and the look of the live page. Seasonal styles add gentle snow, petals, leaves or bats behind the boxes.</p>
+        <div class="styles" id="styles"></div>
+        <div class="inline"><button class="btn alt sm" id="styleDefault">Use this style for new tournaments at this club</button><span class="mini" id="styleNote"></span></div>
+      </div>
+      <div class="card">
         <h2>Logos and colour</h2>
         <p class="sub">Pictures are made smaller on this device before they upload (JPG, PNG or WebP, up to 5 MB).</p>
         <div class="cols2">
@@ -283,7 +299,7 @@
           <div id="spList"></div>
           <label class="btn alt sm" style="cursor:pointer;display:inline-block">Add sponsor logos<input type="file" accept="image/png,image/jpeg,image/webp" id="spFile" multiple class="hidden"></label>
         </div>
-        <div class="inline" style="margin-top:8px"><button class="btn" id="brandSave">Save logos and sponsors</button><span class="mini" id="brandState"></span></div>
+        <div class="inline" style="margin-top:8px"><button class="btn" id="brandSave">Save style, logos and sponsors</button><span class="mini" id="brandState"></span></div>
       </div>
 
       <div class="card">
@@ -310,6 +326,20 @@
         <div class="card hidden" id="wOpts" style="background:var(--deep);margin-top:12px"></div>
         <div class="inline" style="margin-top:12px"><button class="btn" id="layoutSave">Save layout</button><span class="mini" id="layoutState"></span></div>
       </div>
+    </div>
+
+    <!-- ===== Match clock (both kinds of tournament) ===== -->
+    <div class="card hidden" id="clockCard">
+      <div class="between"><h2>Match clock</h2><span class="mini">Shows on the live page and the clubhouse TV</span></div>
+      <div class="clockrow" style="margin-top:8px">
+        <div class="clockt" id="clockT">--:--</div>
+        <input id="clockMin" type="number" min="1" max="120" step="1" value="12" style="width:84px" aria-label="Minutes"><span class="mini">minutes</span>
+        <button class="btn alt sm" id="clockSet">Set</button>
+        <button class="btn sm" id="clockGo">Start</button>
+        <button class="btn alt sm" id="clockReset">Reset</button>
+        <button class="link" id="clockClear">Hide clock</button>
+      </div>
+      <div class="err" id="clockMsg"></div>
     </div>
 
     <!-- ===== Run ===== -->
@@ -769,7 +799,9 @@ function setTab(tab){
   $('runView').classList.toggle('hidden', tab !== 'run' || ko);
   $('koView').classList.toggle('hidden', tab !== 'run' || !ko);
   $('pageView').classList.toggle('hidden', tab !== 'page');
+  $('clockCard').classList.toggle('hidden', tab !== 'run');
   clearInterval(RUN.timer);
+  if(tab === 'run') clockCall('get');
   if(tab === 'page') loadPage();
   if(tab === 'run' && ko){
     loadKo();
@@ -1218,7 +1250,7 @@ function drawKo(){
 
 function koEditor(d){
   var k = d ? d.id : 'new', ed = KO.edit[k] || (KO.edit[k] = {
-    name: d ? d.name : '', kind: d ? d.kind : 'knockout', third: d ? d.third_place : false,
+    name: d ? d.name : '', kind: d ? d.kind : 'knockout', third: d ? d.third_place : false, courts: d && d.courts ? String(d.courts) : '',
     text: d ? d.entries.map(function(e){ return e.name; }).join('\n') : '', links:{}
   });
   if(d) d.entries.forEach(function(e){ if(e.p1 && !ed.links[e.name.toLowerCase()]) ed.links[e.name.toLowerCase()] = { p1:e.p1, p2:e.p2 }; });
@@ -1230,6 +1262,8 @@ function koEditor(d){
       '<div class="field"><label>Type</label><select class="dKind"><option value="knockout"' + (ed.kind === 'knockout' ? ' selected' : '') + '>Knockout bracket</option>' +
         '<option value="round_robin"' + (ed.kind === 'round_robin' ? ' selected' : '') + '>All-play-all group</option></select></div>' +
     '</div>' +
+    '<div class="field' + (ed.kind === 'round_robin' ? '' : ' hidden') + '"><label>Courts for this group</label><input class="dCourts" type="number" min="1" max="30" style="width:110px" placeholder="' + esc(S.t.courts || '') + '" value="' + esc(ed.courts) + '">' +
+      '<p class="mini">Leave empty to use the tournament\'s ' + esc(S.t.courts || '') + ' courts. Each round has one match per court; the others rest.</p></div>' +
     '<label class="inline mini' + (ed.kind === 'knockout' ? '' : ' hidden') + '" style="margin-bottom:12px"><input type="checkbox" class="dThird" style="width:auto"' + (ed.third ? ' checked' : '') + '> 3rd place play-off between the beaten semi-finalists</label>' +
     '<div class="field"><label>Pairs, one per line, top seed first</label><textarea class="dText" placeholder="Jon Brooker &amp; Sam Taylor&#10;Alex Morgan &amp; Jo Smith">' + esc(ed.text) + '</textarea>' +
       '<p class="mini">' + koCountNote(ed) + '</p></div>' +
@@ -1251,7 +1285,11 @@ function koLines(text){
 function koCountNote(ed){
   var n = koLines(ed.text).length;
   if(n < 2) return 'At least 2 pairs.';
-  if(ed.kind !== 'knockout') return n + ' pairs, ' + (n * (n - 1) / 2) + ' matches.';
+  if(ed.kind !== 'knockout'){
+    var c = parseInt(ed.courts, 10) || S.t.courts || 99, m = n * (n - 1) / 2;
+    var rounds = c >= Math.floor(n / 2) ? (n % 2 ? n : n - 1) : Math.ceil(m / c);
+    return n + ' pairs, ' + m + ' matches: ' + rounds + ' rounds of up to ' + Math.min(c, Math.floor(n / 2)) + ' matches' + (c < 99 ? ' on ' + c + ' court' + (c > 1 ? 's' : '') : '') + '.';
+  }
   var size = 1; while(size < n) size *= 2;
   return n + ' pairs, a bracket of ' + size + (size > n ? ' (' + (size - n) + ' bye' + (size - n > 1 ? 's' : '') + ' for the top seeds)' : '') + '.';
 }
@@ -1276,7 +1314,7 @@ function koDrawn(d, done){
     var byRound = {};
     d.matches.forEach(function(m){ (byRound[m.round] = byRound[m.round] || []).push(m); });
     body = '<div class="courts" style="margin-top:10px">' + Object.keys(byRound).map(function(r){
-      return byRound[r].map(function(m){ return '<div><div class="bkh" style="text-align:left;margin-bottom:4px">Round ' + r + '</div>' + koMatch(m, nm, done, true) + '</div>'; }).join('');
+      return byRound[r].map(function(m){ return '<div><div class="bkh" style="text-align:left;margin-bottom:4px">Round ' + r + (m.court ? ' · Court ' + m.court : '') + '</div>' + koMatch(m, nm, done, true) + '</div>'; }).join('');
     }).join('') + '</div>' + koTable(d, nm);
   }
   return '<div class="card" data-k="' + esc(d.id) + '">' + head + body + '</div>';
@@ -1350,7 +1388,8 @@ function wireKo(){
       q('.dName').oninput = function(){ ed.name = this.value; touch(); };
       q('.dKind').onchange = function(){ ed.kind = this.value; touch(); drawKo(); };
       if(q('.dThird')) q('.dThird').onchange = function(){ ed.third = this.checked; touch(); };
-      q('.dText').oninput = function(){ ed.text = this.value; touch(); card.querySelector('.field .mini').textContent = koCountNote(ed); };
+      if(q('.dCourts')) q('.dCourts').oninput = function(){ ed.courts = this.value; touch(); card.querySelector('.dText').parentNode.querySelector('.mini').textContent = koCountNote(ed); };
+      q('.dText').oninput = function(){ ed.text = this.value; touch(); this.parentNode.querySelector('.mini').textContent = koCountNote(ed); };
       q('.dPlayers').onclick = function(){
         var ps = S.t.players.filter(function(p){ return !p.withdrawn; });
         if(ps.length < 2){ $('koMsg').textContent = 'Add players on the Players tab first, or type the pairs in.'; return; }
@@ -1371,7 +1410,7 @@ function wireKo(){
           var lk = ed.links[l.toLowerCase()] || {};
           return { id: keep[l.toLowerCase()] || null, name: l, p1: lk.p1 || null, p2: lk.p2 || null };
         });
-        var r = await kcall('tb_ko_save_division', { p_tournament: S.t.id, p: { id: d ? d.id : null, name: ed.name, kind: ed.kind, third_place: ed.kind === 'knockout' && ed.third, entries: entries } });
+        var r = await kcall('tb_ko_save_division', { p_tournament: S.t.id, p: { id: d ? d.id : null, name: ed.name, kind: ed.kind, third_place: ed.kind === 'knockout' && ed.third, courts: ed.kind === 'round_robin' && ed.courts ? parseInt(ed.courts, 10) : null, entries: entries } });
         if(r){ delete KO.edit[k]; loadKo(); }
       };
       if(q('.dCancel')) q('.dCancel').onclick = function(){ delete KO.edit[k]; drawKo(); };
@@ -1453,6 +1492,7 @@ var WIDGETS = {
   sponsors:{ label:'Sponsors', hint:'Sponsor logos', w:12, h:2 },
   qr:{ label:'Join QR', hint:'QR code to this page', w:3, h:4 },
   countdown:{ label:'Countdown', hint:'Time to the start', w:4, h:2 },
+  clock:{ label:'Match clock', hint:'The clock you run on Run the day', w:4, h:3 },
   text:{ label:'Text', hint:'Notices, prizes, rules', w:6, h:3 },
   stream:{ label:'Live stream', hint:'YouTube video', w:6, h:6 },
   bracket:{ label:'Bracket', hint:'Knockout brackets and groups', w:12, h:10 }
@@ -1487,7 +1527,7 @@ async function loadPage(){
   var r = await sb.rpc('tb_get_page', { p_tournament: S.t.id });
   if(r.error){ $('pageMsg').textContent = errText(r.error); return; }
   var d = r.data, L = d.layout || {};
-  PG.data = d; PG.logo = d.logo_url; PG.accent = L.accent || '#3BC8F5';
+  PG.data = d; PG.logo = d.logo_url; PG.accent = L.accent || '#3BC8F5'; PG.theme = L.theme || 'padeja';
   PG.sponsors = (L.sponsors || []).map(function(s){ return { url:s.url, name:s.name || '', link:s.link || '' }; });
   PG.layouts = { web: L.web || tplWidgets('classic', 'web'), tv: L.tv || tplWidgets('classic', 'tv') };
   PG.dirty = { web: !L.web, tv: !L.tv }; PG.brandDirty = false; PG.sel = null;
@@ -1524,7 +1564,46 @@ async function upload(file, folder, name, max){
 }
 function prev(el, url){ el.innerHTML = url ? '<img alt="" src="' + esc(url) + '">' : 'None'; }
 
+// Ready-made styles. The live page (t.html THEMES) draws them; colours are DESIGN.md tokens.
+var STYLES = [
+  ['padeja', 'Padeja', '#3BC8F5', '', 'Clean blue, no extras'],
+  ['championship', 'Championship', '#F5B83D', '', 'Gold for finals nights'],
+  ['fresh', 'Fresh', '#3DE39E', '', 'Bright green'],
+  ['teal', 'Club teal', '#00D4AA', '', 'Teal, calm'],
+  ['auto', 'Season of the year', '', 'Seasonal', 'Changes by itself through the year'],
+  ['festive', 'Festive', '#F5B83D', 'Seasonal', 'Snow and fairy lights'],
+  ['spring', 'Spring', '#35D6A4', 'Seasonal', 'Falling petals'],
+  ['summer', 'Summer', '#F5B83D', 'Seasonal', 'Warm glow, rising sparks'],
+  ['autumn', 'Autumn', '#F09537', 'Seasonal', 'Falling leaves'],
+  ['halloween', 'Halloween', '#F09537', 'Seasonal', 'Bats and a violet glow']
+];
+var STYLE_GLOW = { championship:'rgba(245,184,61,.25)', fresh:'rgba(61,227,158,.2)', teal:'rgba(0,212,170,.2)', festive:'rgba(226,75,74,.28)', spring:'rgba(53,214,164,.22)',
+  summer:'rgba(240,149,55,.3)', autumn:'rgba(240,149,55,.24)', halloween:'rgba(169,139,238,.3)', auto:'rgba(169,139,238,.18)' };
+function styleName(k){ var s = STYLES.filter(function(x){ return x[0] === k; })[0]; return s ? s[1] : 'Padeja'; }
+function drawStyles(){
+  $('styles').innerHTML = STYLES.map(function(st){
+    var dot = st[2] ? 'background:' + st[2] : 'background:conic-gradient(#35D6A4,#F5B83D,#F09537,#EDF3FC,#35D6A4)';
+    return '<button class="sty' + (st[0] === PG.theme ? ' on' : '') + '" data-k="' + st[0] + '" style="background:radial-gradient(160px 90px at 85% 0%,' + (STYLE_GLOW[st[0]] || 'transparent') + ',transparent),var(--deep)">' +
+      '<i style="' + dot + '"></i>' + (st[3] ? '<em>' + st[3] + '</em>' : '') + '<b>' + esc(st[1]) + '</b><span>' + esc(st[4]) + '</span></button>';
+  }).join('');
+  $('styles').querySelectorAll('.sty').forEach(function(b){ b.onclick = function(){
+    var st = STYLES.filter(function(x){ return x[0] === b.getAttribute('data-k'); })[0];
+    PG.theme = st[0]; if(st[2]) PG.accent = st[2];
+    markBrand(); drawBrand();
+  }; });
+  var def = PG.data.club_theme;
+  $('styleNote').textContent = 'New tournaments at this club start with: ' + (def ? styleName(def) : 'Padeja') + '.';
+}
+$('styleDefault').onclick = async function(){
+  this.disabled = true;
+  var r = await sb.rpc('tb_set_club_theme', { p_club: S.club.club_id, p_theme: PG.theme });
+  this.disabled = false;
+  if(r.error){ $('pageMsg').textContent = errText(r.error); return; }
+  PG.data.club_theme = PG.theme; drawStyles();
+};
+
 function drawBrand(){
+  drawStyles();
   prev($('tLogoPrev'), PG.logo);
   prev($('cLogoPrev'), PG.data.club_logo);
   $('swatches').innerHTML = ACCENTS.map(function(a){
@@ -1584,12 +1663,50 @@ $('brandSave').onclick = async function(){
   var bad = PG.sponsors.filter(function(s){ return s.link && !/^https:\/\//.test(s.link.trim()); });
   if(bad.length){ $('pageMsg').textContent = 'Sponsor links must start with https://'; return; }
   this.disabled = true;
-  var r = await sb.rpc('tb_save_branding', { p_tournament: S.t.id, p: { logo_url: PG.logo, accent: PG.accent,
+  var r = await sb.rpc('tb_save_branding', { p_tournament: S.t.id, p: { logo_url: PG.logo, accent: PG.accent, theme: PG.theme,
     sponsors: PG.sponsors.map(function(s){ return { url:s.url, name:s.name.trim(), link:s.link.trim() }; }) } });
   this.disabled = false;
   if(r.error){ $('pageMsg').textContent = errText(r.error); return; }
   PG.brandDirty = false; $('brandState').textContent = 'Saved'; $('pageMsg').textContent = '';
 };
+
+// ----- match clock -----
+var CLOCK = { st:null, at:0, timer:null };
+async function clockCall(action, minutes){
+  if(!S.t) return;
+  var args = { p_tournament: S.t.id, p_action: action };
+  if(minutes != null) args.p_minutes = minutes;
+  var r = await sb.rpc('tb_clock_set', args);
+  if(r.error){ $('clockMsg').textContent = errText(r.error); return; }
+  $('clockMsg').textContent = '';
+  CLOCK.st = r.data; CLOCK.at = Date.now();
+  if(CLOCK.st && action === 'get' && document.activeElement !== $('clockMin')) $('clockMin').value = Math.round(CLOCK.st.seconds / 60);
+  paintBuilderClock();
+  clearInterval(CLOCK.timer);
+  CLOCK.timer = setInterval(function(){
+    if(S.tab !== 'run' || $('detailView').classList.contains('hidden')){ clearInterval(CLOCK.timer); return; }
+    paintBuilderClock();
+    if(Date.now() - CLOCK.at > 15000) clockCall('get');   // stay in step with other devices
+  }, 500);
+}
+function paintBuilderClock(){
+  var c = CLOCK.st, el = $('clockT');
+  if(!c){ el.textContent = '--:--'; el.className = 'clockt'; $('clockGo').textContent = 'Start'; $('clockGo').disabled = true; $('clockReset').disabled = true; $('clockClear').classList.add('hidden'); return; }
+  var left = Math.max(0, c.remaining - (c.running ? (Date.now() - CLOCK.at) / 1000 : 0)), t = Math.ceil(left);
+  el.textContent = Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2);
+  el.className = 'clockt' + (c.running && left <= 0 ? ' done' : c.running ? ' run' : '');
+  $('clockGo').textContent = c.running ? 'Pause' : (c.remaining < c.seconds && c.remaining > 0 ? 'Carry on' : 'Start');
+  $('clockGo').disabled = false; $('clockReset').disabled = false; $('clockClear').classList.remove('hidden');
+}
+$('clockSet').onclick = function(){
+  var m = parseFloat($('clockMin').value);
+  if(!(m >= 1 && m <= 120)){ $('clockMsg').textContent = 'Minutes must be 1 to 120.'; return; }
+  if(CLOCK.st && CLOCK.st.running && !confirm('The clock is running. Set it to ' + m + ' minutes and stop it?')) return;
+  clockCall('set', m);
+};
+$('clockGo').onclick = function(){ clockCall(CLOCK.st && CLOCK.st.running ? 'pause' : 'start'); };
+$('clockReset').onclick = function(){ clockCall('reset'); };
+$('clockClear').onclick = function(){ if(confirm('Hide the match clock from the live page?')) clockCall('clear'); };
 
 // ----- layout editor -----
 function setView(v){

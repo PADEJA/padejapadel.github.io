@@ -151,6 +151,13 @@ The builder's **Run** tab:
 - every change shows on the public page within a couple of seconds;
 - an audit log (`tournament_changes`) of who changed what, so mistakes can be traced and undone.
 
+## Courts, match clock and ready-made styles (added 21 Dec 2026)
+
+- **Courts for all-play-all groups.** Each group uses the tournament's courts unless the group sets its own. With fewer courts than matches in a round, the draw plays one match per court and the rest of the pairs rest; every pair still meets every other pair once, and the pairs with the most matches left (then those who have waited longest) go on first. 9 pairs on 3 courts = 12 rounds of 3. Groups up to 18 pairs always get the fewest possible rounds; very large groups can need one extra. Every match shows its court.
+- **Live page for groups:** the round being played now, court by court, who is resting, the next round, then the table. Phones can also open every round.
+- **Match clock:** on Run the day. Set the minutes, then Start, Pause, Carry on and Reset. The server keeps the time and every screen counts down from it, checking every 3 seconds. It shows in the page header and in its own Match clock box.
+- **Ready-made styles:** Padeja, Championship, Fresh, Club teal, and seasonal Festive, Spring, Summer, Autumn and Halloween, plus Season of the year, which changes by date. One tap on Page and logos; "Use this style for new tournaments at this club" makes it the club's default. Colours are in DESIGN.md section 3.5.
+
 ## Build phases
 
 | Phase | Delivers | Database change |

@@ -30,7 +30,7 @@
   .muted{color:var(--secondary)}
   .mini{font-size:12px;color:var(--tertiary)}
   /* header */
-  .w.w-header{flex-direction:row;align-items:center;gap:16px;background:linear-gradient(120deg,var(--card),var(--deep));border-color:var(--accent)}
+  .w.w-header{flex-direction:row;align-items:center;gap:16px;background:radial-gradient(700px 220px at 100% 0%,var(--glow,transparent),transparent 75%),linear-gradient(120deg,var(--card),var(--deep));border-color:var(--accent)}
   .hlogo{height:100%;max-height:96px;aspect-ratio:1;display:flex;align-items:center;justify-content:center;flex:none}
   .hlogo img{max-width:100%;max-height:100%;object-fit:contain}
   .htext{min-width:0;flex:1}
@@ -83,6 +83,38 @@
   .bm .r.won .sc{color:var(--accent)}
   .bm .r .tbc{color:var(--tertiary);font-style:italic;font-weight:600}
   .rr{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+  /* court-by-court rounds (all-play-all) */
+  .rrh{font-family:var(--head);font-size:12px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--secondary);margin:10px 0 6px}
+  .rrh b{color:var(--accent)}
+  .ctl{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+  .rest{font-size:13px;color:var(--secondary);margin-top:8px}
+  .rr.next{opacity:.75}
+  details.allr{margin-top:12px} details.allr summary{cursor:pointer;color:var(--secondary);font-size:13px;font-weight:700}
+  /* match clock */
+  .hclock{font-family:var(--head);font-weight:900;font-variant-numeric:tabular-nums;font-size:clamp(22px,3vw,40px);line-height:1;padding:6px 14px;border:1px solid var(--border);border-radius:var(--radius);background:var(--deep);flex:none}
+  .hclock.run,.bigclock.run{color:var(--accent)}
+  .hclock.done,.bigclock.done{color:var(--loss);animation:flash 1s steps(2,start) infinite}
+  @keyframes flash{50%{opacity:.35}}
+  .bigclock{font-family:var(--head);font-weight:900;font-variant-numeric:tabular-nums;font-size:clamp(48px,9vw,120px);line-height:1;text-align:center;margin:auto 0}
+  .w.w-clock .body{display:flex;flex-direction:column;justify-content:center}
+  /* ready-made styles and seasonal themes: tints of DESIGN.md tokens only */
+  body{background:radial-gradient(1100px 650px at 85% -8%, var(--glow, transparent) 0%, transparent 70%) fixed, var(--bg)}
+  .fx{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0}
+  .page,.foot{position:relative;z-index:1}
+  .fx i{position:absolute;top:-6vh;display:block;animation:fall linear infinite}
+  .fx i.up{top:auto;bottom:-6vh;animation-name:rise}
+  @keyframes fall{to{transform:translate3d(var(--dx),112vh,0) rotate(var(--rot))}}
+  @keyframes rise{to{transform:translate3d(var(--dx),-112vh,0)}}
+  .fx .bat{position:absolute;left:-8vw;width:46px;height:20px;animation:fly linear infinite;opacity:.55}
+  @keyframes fly{0%{transform:translate3d(0,0,0)}25%{transform:translate3d(30vw,-3vh,0)}50%{transform:translate3d(58vw,2vh,0)}75%{transform:translate3d(86vw,-2vh,0)}100%{transform:translate3d(118vw,0,0)}}
+  .lights{position:fixed;left:0;right:0;top:0;height:16px;z-index:2;pointer-events:none;
+    background:radial-gradient(circle at 12px 10px,#E24B4A 0 4px,transparent 5px) 0 0/72px 16px repeat-x,
+               radial-gradient(circle at 36px 10px,#1D9E75 0 4px,transparent 5px) 0 0/72px 16px repeat-x,
+               radial-gradient(circle at 60px 10px,#F2C14E 0 4px,transparent 5px) 0 0/72px 16px repeat-x,
+               linear-gradient(#5B7089,#5B7089) 0 4px/100% 1px no-repeat;animation:twinkle 2.4s ease-in-out infinite}
+  @keyframes twinkle{50%{filter:brightness(.6)}}
+  body.lit{padding-top:26px}
+  @media (prefers-reduced-motion: reduce){ .fx i,.fx .bat,.lights{animation:none} .fx .bat{display:none} }
   .foot{max-width:1200px;margin:14px auto 0;text-align:center;font-size:12px;color:var(--tertiary)}
   .foot b{color:var(--brand);font-weight:900;letter-spacing:.08em}
   .msg{max-width:520px;margin:18vh auto;text-align:center}
@@ -123,6 +155,12 @@
   body.tv .bm .r{font-size:1.1vw;padding:.45vw .6vw}
   body.tv .bm .r .sc{font-size:1.3vw}
   body.tv .rr{grid-template-columns:repeat(auto-fill,minmax(15vw,1fr))}
+  body.tv .rrh{font-size:.95vw;margin:.6vw 0 .4vw}
+  body.tv .ctl{font-size:.8vw}
+  body.tv .rest{font-size:1vw}
+  body.tv .hclock{font-size:2.8vw;padding:.3vw 1vw}
+  body.tv .bigclock{font-size:8vw}
+  body.tv.lit{padding-top:1.6vw}
 </style>
 </head>
 <body>
@@ -2443,7 +2481,83 @@ var DEFAULT_KO = {
   web:[['header',0,0,12,2],['bracket',0,2,12,12],['sponsors',0,14,7,3],['qr',7,14,5,3]],
   tv:[['header',0,0,12,2],['bracket',0,2,12,8],['sponsors',0,10,12,2]]
 };
-var TITLES = { leaderboard:'Leaderboard', courts:'Courts now', results:'Results', players:'Players', sponsors:'Sponsors', qr:'Follow live', countdown:'Starts in', text:'', stream:'Live', bracket:'' };
+var THEMES = {   // DESIGN.md tokens: accents, ink snow, danger/success/gold lights, violet
+  padeja:{ accent:'#3BC8F5' },
+  championship:{ accent:'#F5B83D', glow:'rgba(245,184,61,.16)' },
+  fresh:{ accent:'#3DE39E', glow:'rgba(61,227,158,.13)' },
+  teal:{ accent:'#00D4AA', glow:'rgba(0,212,170,.13)' },
+  festive:{ accent:'#F5B83D', glow:'rgba(226,75,74,.17)', fx:'snow', lights:true },
+  spring:{ accent:'#35D6A4', glow:'rgba(53,214,164,.15)', fx:'petals' },
+  summer:{ accent:'#F5B83D', glow:'rgba(240,149,55,.22)', fx:'motes' },
+  autumn:{ accent:'#F09537', glow:'rgba(240,149,55,.16)', fx:'leaves' },
+  halloween:{ accent:'#F09537', glow:'rgba(169,139,238,.20)', fx:'bats' }
+};
+function seasonNow(d){
+  var m = d.getMonth() + 1, day = d.getDate();
+  if(m === 12 || (m === 1 && day <= 6)) return 'festive';
+  if(m === 10 && day >= 17) return 'halloween';
+  if(m >= 3 && m <= 5) return 'spring';
+  if(m >= 6 && m <= 8) return 'summer';
+  if(m >= 9 && m <= 11) return 'autumn';
+  return 'padeja';
+}
+var themeKey = '';
+function applyTheme(L){
+  var key = L.theme === 'auto' ? seasonNow(new Date()) : (THEMES[L.theme] ? L.theme : 'padeja');
+  var th = THEMES[key], acc = (L.accent || '').toUpperCase();
+  if(L.theme === 'auto' || ACCENTS.indexOf(acc) < 0) acc = L.theme ? th.accent : '#3BC8F5';
+  document.documentElement.style.setProperty('--accent', acc);
+  document.documentElement.style.setProperty('--glow', th.glow || 'transparent');
+  if(key === themeKey) return;
+  themeKey = key;
+  var old = document.querySelector('.fx'); if(old) old.remove();
+  old = document.querySelector('.lights'); if(old) old.remove();
+  document.body.classList.toggle('lit', !!th.lights);
+  if(th.lights){ var li = document.createElement('div'); li.className = 'lights'; document.body.appendChild(li); }
+  if(!th.fx) return;
+  var fx = document.createElement('div'); fx.className = 'fx'; fx.setAttribute('aria-hidden', 'true');
+  var n = TV ? 28 : 16, h = '';
+  function rnd(a, b){ return a + Math.random() * (b - a); }
+  if(th.fx === 'bats'){
+    var bat = '<svg viewBox="0 0 46 20" width="46" height="20"><path fill="#A98BEE" d="M23 6c1-3 2-4 2-4l1 3c2 0 3-1 3-1-1 3 3 6 9 5 3 0 6 2 8 6-4-2-7-1-9 1-1-2-4-3-6-1-2-2-5-3-8 1-3-4-6-3-8-1-2-2-5-3-6 1-2-2-5-3-9-1 2-4 5-6 8-6 6 1 10-2 9-5 0 0 1 1 3 1l1-3s1 1 2 4z"/></svg>';
+    for(var b = 0; b < (TV ? 6 : 4); b++) h += '<div class="bat" style="top:' + rnd(6, 45).toFixed(1) + 'vh;animation-duration:' + rnd(16, 28).toFixed(1) + 's;animation-delay:-' + rnd(0, 28).toFixed(1) + 's">' + bat + '</div>';
+  } else {
+    var cols = { snow:['#EDF3FC'], petals:['#EDF3FC', '#35D6A4'], leaves:['#F09537', '#F5B83D', '#F56040'], motes:['#F5B83D'] }[th.fx];
+    for(var i = 0; i < n; i++){
+      var sz = th.fx === 'leaves' ? rnd(9, 15) : th.fx === 'petals' ? rnd(7, 11) : th.fx === 'motes' ? rnd(3, 6) : rnd(3, 7);
+      var shape = th.fx === 'leaves' ? 'border-radius:0 80% 0 80%' : th.fx === 'petals' ? 'border-radius:80% 0 80% 0' : 'border-radius:50%';
+      h += '<i class="' + (th.fx === 'motes' ? 'up' : '') + '" style="left:' + rnd(0, 100).toFixed(1) + 'vw;width:' + sz.toFixed(1) + 'px;height:' + (th.fx === 'petals' ? sz * .65 : sz).toFixed(1) + 'px;' + shape +
+        ';background:' + cols[i % cols.length] + ';opacity:' + rnd(.35, .8).toFixed(2) + ';--dx:' + rnd(-8, 8).toFixed(1) + 'vw;--rot:' + (th.fx === 'leaves' || th.fx === 'petals' ? rnd(-540, 540).toFixed(0) : 0) + 'deg' +
+        ';animation-duration:' + rnd(th.fx === 'snow' ? 11 : 14, th.fx === 'snow' ? 22 : 26).toFixed(1) + 's;animation-delay:-' + rnd(0, 26).toFixed(1) + 's"></i>';
+    }
+  }
+  fx.innerHTML = h;
+  document.body.insertBefore(fx, document.body.firstChild);
+}
+
+// Match clock: counts down here from what the server last said, so every screen agrees.
+var CLK = null;
+function setClock(c){ CLK = c ? { rem:+c.remaining, running:!!c.running, at:Date.now() } : null; paintClock(); }
+function paintClock(){
+  var left = CLK ? Math.max(0, CLK.rem - (CLK.running ? (Date.now() - CLK.at) / 1000 : 0)) : null;
+  var txt = left === null ? '--:--' : (function(t){ t = Math.ceil(t); return Math.floor(t / 60) + ':' + ('0' + t % 60).slice(-2); })(left);
+  var cls = !CLK ? '' : CLK.running && left <= 0 ? ' done' : CLK.running ? ' run' : '';
+  document.querySelectorAll('.hclock,.bigclock').forEach(function(el){
+    var base = el.classList.contains('hclock') ? 'hclock' : 'bigclock';
+    if(base === 'hclock') el.style.display = CLK ? '' : 'none';
+    if(el.textContent !== txt) el.textContent = txt;
+    if(el.className !== base + cls) el.className = base + cls;
+  });
+}
+async function loadClock(){
+  var res = await fetch(SUPABASE_URL + '/rest/v1/rpc/tb_public_clock', {
+    method:'POST', headers:{ apikey:SUPABASE_KEY, Authorization:'Bearer ' + SUPABASE_KEY, 'Content-Type':'application/json' },
+    body: JSON.stringify({ p_code: CODE })
+  });
+  if(res.ok) setClock(await res.json());
+}
+
+var TITLES = { clock:'Match clock', leaderboard:'Leaderboard', courts:'Courts now', results:'Results', players:'Players', sponsors:'Sponsors', qr:'Follow live', countdown:'Starts in', text:'', stream:'Live', bracket:'' };
 
 var qs = new URLSearchParams(location.search);
 var CODE = (qs.get('c') || qs.get('code') || '').trim().toUpperCase();
@@ -2499,7 +2613,7 @@ var R = {
     var st = D.status === 'active' ? '<span class="pill live">Live</span>' : D.status === 'finished' ? '<span class="pill final">Final</span>' : '';
     var bits = [D.club_name, fmtWhen(D.start_datetime), D.venue_name].filter(Boolean).map(esc).join(' · ');
     return (logo ? '<div class="hlogo"><img alt="" src="' + esc(logo) + '"></div>' : '') +
-      '<div class="htext"><h1>' + esc(D.name) + '</h1><p>' + bits + '</p></div>' + st;
+      '<div class="htext"><h1>' + esc(D.name) + '</h1><p>' + bits + '</p></div>' + st + '<div class="hclock" style="display:none"></div>';
   },
   leaderboard: function(o){
     var list = ranked().filter(function(p){ return !p.withdrawn || p.played; });
@@ -2562,6 +2676,7 @@ var R = {
       '<div class="mini">' + esc(fmtWhen(to)) + '</div>';
   },
   text: function(o){ return '<div class="txt">' + esc(o.text || D.description || '') + '</div>'; },
+  clock: function(){ return '<div class="bigclock">--:--</div>'; },
   bracket: function(o){
     var ds = (D.divisions || []).filter(function(d){ return !o.division || d.id === o.division; });
     if(!ds.length) return '<p class="empty">The draw will appear here.</p>';
@@ -2582,7 +2697,7 @@ var R = {
           return '<div class="bkcol"><div class="bkh">' + esc(c.h) + '</div>' + c.ms.map(function(m){ return bmHtml(m, nm); }).join('') + '</div>';
         }).join('') + '</div>';
       } else {
-        body = '<div class="rr">' + d.matches.map(function(m){ return '<div><div class="bkh" style="text-align:left;margin-bottom:4px">Round ' + m.round + '</div>' + bmHtml(m, nm) + '</div>'; }).join('') + '</div>' + rrTable(d, nm);
+        body = rrRounds(d, nm) + rrTable(d, nm);
       }
       return '<div class="div">' + head + '</div>' + body + '</div>';
     }).join('');
@@ -2604,6 +2719,29 @@ function bmHtml(m, nm){
     return '<div class="r' + (won ? ' won' : '') + '"><span class="nm">' + esc(nm[id] || '?') + '</span><span class="sc">' + (m.bye ? '' : esc(s == null ? '' : s)) + '</span></div>';
   }
   return '<div class="bm">' + row('a') + row('b') + '</div>';
+}
+// All-play-all: the round being played now, court by court, then the next round.
+function rrRounds(d, nm){
+  var by = {}, last = 0;
+  d.matches.forEach(function(m){ (by[m.round] = by[m.round] || []).push(m); last = Math.max(last, m.round); });
+  function list(ms){ return ms.slice().sort(function(a, b){ return (a.court || a.slot) - (b.court || b.slot); }).map(function(m){
+    return '<div>' + (m.court ? '<div class="ctl">Court ' + esc(m.court) + '</div>' : '') + bmHtml(m, nm) + '</div>'; }).join(''); }
+  function resting(ms){
+    var on = {}; ms.forEach(function(m){ on[m.a] = 1; on[m.b] = 1; });
+    var off = d.entries.filter(function(e){ return !on[e.id]; }).map(function(e){ return esc(e.name); });
+    return off.length ? '<p class="rest">Resting: ' + off.join(', ') + '</p>' : '';
+  }
+  var now = 0;
+  for(var r = 1; r <= last; r++) if(by[r] && by[r].some(function(m){ return m.status !== 'finished'; })){ now = r; break; }
+  if(!now) return '<p class="rrh">All ' + last + ' rounds played</p>' + (TV ? '' : allRounds());
+  var h = '<p class="rrh">Round <b>' + now + '</b> of ' + last + ' · playing now</p><div class="rr">' + list(by[now]) + '</div>' + resting(by[now]);
+  if(by[now + 1]) h += '<p class="rrh">Next · round ' + (now + 1) + '</p><div class="rr next">' + list(by[now + 1]) + '</div>';
+  return h + (TV ? '' : allRounds());
+  function allRounds(){
+    var out = '';
+    for(var k = 1; k <= last; k++) if(by[k]) out += '<p class="rrh">Round ' + k + '</p><div class="rr">' + list(by[k]) + '</div>';
+    return '<details class="allr"><summary>Every round</summary>' + out + '</details>';
+  }
 }
 function rrTable(d, nm){
   var t = {};
@@ -2630,8 +2768,7 @@ function layout(){
 }
 
 function build(){
-  var acc = (D.layout && D.layout.accent || '').toUpperCase();
-  if(ACCENTS.indexOf(acc) >= 0) document.documentElement.style.setProperty('--accent', acc);
+  applyTheme(D.layout || {});
   document.title = D.name + ' - Padeja';
   var page = $('page');
   page.innerHTML = '';
@@ -2678,6 +2815,7 @@ async function tick(){
     var key = JSON.stringify(d.layout || {});
     if(!built || key !== layoutKey){ layoutKey = key; build(); }
     paint();
+    setClock(d.clock);
   } catch(e){ /* keep showing the last good data; try again on the next tick */ }
   return true;
 }
@@ -2686,7 +2824,9 @@ async function tick(){
   if(!CODE){ document.body.innerHTML = '<div class="msg"><h1>No tournament code</h1><p class="muted">Open this page from the tournament link.</p></div>'; return; }
   if(!(await tick())) return;
   setInterval(tick, TV ? 10000 : 15000);
-  setInterval(function(){ if(D) Object.keys(nodes).forEach(function(id){ var n = nodes[id]; if(n.w.type === 'countdown'){ var h = R.countdown(n.w.opts || {}); if(h !== n.html){ n.body.innerHTML = h; n.html = h; } } }); }, 1000);
+  setInterval(function(){ if(D) Object.keys(nodes).forEach(function(id){ var n = nodes[id]; if(n.w.type === 'countdown'){ var h = R.countdown(n.w.opts || {}); if(h !== n.html){ n.body.innerHTML = h; n.html = h; } } }); paintClock(); }, 500);
+  // While a clock is set, ask for it every 3 seconds so start and pause reach every screen quickly.
+  setInterval(function(){ if(CLK && !document.hidden) loadClock().catch(function(){}); }, 3000);
   if(TV) setInterval(tvScroll, 7000);
 })();
 })();
