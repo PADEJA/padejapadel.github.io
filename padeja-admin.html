@@ -1046,7 +1046,8 @@ function kioskFactGroups(d){
       ['Last used', f.idle_s != null ? kioskDuration(f.idle_s) + ' before the last report' : (reports ? 'not since the kiosk app started' : '')],
       ['First seen', date(d.first_seen_at)],
       ['Last seen', date(d.last_seen_at)],
-      ['Kiosk says', d.update_note]]],
+      ['Kiosk says', d.update_note],
+      ['Last court stream error', f.last_stream_error]]],
     ['Device', [
       ['Serial', d.serial ? d.serial + ' (from the device)' : d.serial_typed ? d.serial_typed + ' (typed here)' : 'not recorded'],
       ['Device tag', kioskTag(d)],
