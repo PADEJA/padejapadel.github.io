@@ -272,6 +272,12 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="kClubPush">Push now to this club</button><button class="btn alt sm" id="kClubApply">Set for later</button></div>
           <div class="err" id="kUpdMsg"></div>
         </div>
+        <div class="card hidden" id="kThemeCard">
+          <h2>Theme</h2>
+          <p class="sub">Automatic shows Christmas 1 Dec to 6 Jan. A theme chosen on a TV itself overrides this. A TV picks up the change next time it opens its home screen.</p>
+          <div id="kThemeList"></div>
+          <div class="err" id="kThemeMsg"></div>
+        </div>
         <div class="card">
           <h2>Kiosk releases</h2>
           <p class="sub">Signed releases in <a href="https://github.com/PADEJA/padeja-kiosk-releases/releases" target="_blank" rel="noopener">padeja-kiosk-releases</a>.</p>
@@ -1022,6 +1028,7 @@ function renderKiosks(){
     return '<option value="' + esc(c.club_code) + '">' + esc(c.club_name) + (c.target_version_name ? ' (target ' + esc(c.target_version_name) + ')' : '') + '</option>'; }).join('') || '<option value="">(no clubs)</option>';
   $('kClubTargetVer').innerHTML = versionOptions(null, "Clear this club's target", S.kioskReleases);
   KIOSK_PICKS.forEach(keepPick);
+  renderKioskThemes(clubs);
   var forceReady = kioskForceReady();
   $('kForce').disabled = !forceReady; $('kDevForce').disabled = !forceReady;
   if(!forceReady){ $('kForce').checked = false; $('kDevForce').checked = false; }
@@ -1254,6 +1261,33 @@ function applyKioskClub(){
   var club = $('kClubTargetClub').value, v = $('kClubTargetVer').value || null;
   if(!club) return;
   setKioskTarget('club', club, v, v ? 'Move every kiosk at ' + kioskClubName(club) + ' to ' + v + '?' : 'Clear the target for ' + kioskClubName(club) + '?');
+}
+
+// The theme of each club's kiosks. No theme in the overview means the database cannot set one, so the card stays hidden.
+var KIOSK_THEMES = [['auto','Automatic'], ['standard','Standard'], ['christmas','Christmas']];
+function renderKioskThemes(clubs){
+  var list = clubs.filter(function(c){ return c.theme !== undefined; });
+  $('kThemeCard').classList.toggle('hidden', !list.length);
+  // The page refreshes every minute: do not rebuild a drop-down that is being used.
+  if($('kThemeList').contains(document.activeElement)) return;
+  $('kThemeList').innerHTML = list.map(function(c, i){
+    var cur = c.theme || 'auto';
+    return '<div class="field"><label for="kTheme' + i + '">' + esc(c.club_name) + '</label><select id="kTheme' + i + '" data-ktheme="' + esc(c.club_code) + '">' +
+      KIOSK_THEMES.map(function(t){ return '<option value="' + t[0] + '"' + (t[0] === cur ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') + '</select></div>';
+  }).join('');
+}
+async function setKioskTheme(sel){
+  var code = sel.getAttribute('data-ktheme'), theme = sel.value, msg = $('kThemeMsg');
+  sel.disabled = true; msg.className = 'err'; msg.textContent = '';
+  try{
+    await rpc('kiosk_admin_set_club_theme', { p_club_code: code, p_theme: theme });
+    var c = kioskClub(code); if(c) c.theme = theme === 'auto' ? null : theme;
+    msg.className = 'err ok'; msg.textContent = 'Saved for ' + kioskClubName(code) + '.';
+  }catch(e){
+    var was = kioskClub(code); sel.value = (was && was.theme) || 'auto';
+    msg.textContent = 'Could not save: ' + e.message;
+  }
+  sel.disabled = false; sel.blur();
 }
 
 // ============================ HOME ============================
@@ -1524,6 +1558,7 @@ function wire(){
   $('kBody').addEventListener('click', function(e){ var b = e.target.closest('[data-kedit]'); if(b) openKiosk(b.getAttribute('data-kedit')); });
   $('kSave').onclick = saveKiosk; $('kDelete').onclick = deleteKiosk; $('kCancel').onclick = function(){ $('kDlg').close(); };
   $('kFleetApply').onclick = applyKioskFleet; $('kClubApply').onclick = applyKioskClub;
+  $('kThemeList').addEventListener('change', function(e){ if(e.target.hasAttribute('data-ktheme')) setKioskTheme(e.target); });
   $('kFleetPush').onclick = function(){ pushKiosks('fleet', null, $('kFleetTarget').value, $('kForce').checked, 'EVERY kiosk'); };
   $('kClubPush').onclick = function(){ var c = $('kClubTargetClub').value; if(c) pushKiosks('club', c, $('kClubTargetVer').value, $('kForce').checked, 'every kiosk at ' + kioskClubName(c)); };
   $('kPush').onclick = pushKiosk;
