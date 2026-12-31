@@ -2900,6 +2900,12 @@ var qrcode = function() {
       if (preview !== null){ PadejaSeasons.apply(preview, { club: CLUB_NAME }); return; }
       if (params.get('club') || CLUB_ID) return;   // only this club's own screen
       let shown = null;
+      function show(theme){
+        // The New Year banner was already up when themes arrived, so Standard keeps it until 1 January 2027 ends.
+        // This line and the one before the first check below can be deleted after that.
+        if (theme === 'standard' && new Date() < new Date(2027, 0, 2)) theme = 'newyear';
+        if (theme !== shown){ shown = theme; PadejaSeasons.apply(theme, { club: CLUB_NAME }); }
+      }
       async function check(){
         try{
           const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/kiosk_get_club', { method:'POST',
@@ -2908,9 +2914,10 @@ var qrcode = function() {
           if (!r.ok) return;
           const club = await r.json();
           const theme = (club && club.theme) || 'standard';
-          if (theme !== shown){ shown = theme; PadejaSeasons.apply(theme, { club: CLUB_NAME }); }
+          show(theme);
         }catch(e){}
       }
+      if (new Date() < new Date(2027, 0, 2)) show('standard');
       check();
       setInterval(check, 5*60*1000);
     })();
