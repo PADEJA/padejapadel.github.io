@@ -66,15 +66,8 @@
     /* club support campaign (kiosk-support.html): full screen, held longer than any other board */
     #support{position:fixed;inset:0;z-index:5100;display:none}
     #support iframe{width:100%;height:100%;border:0;display:block}
-    /* New Year seasonal overlay (DESIGN.md 3.5): a greeting strip above the board and light fireworks that never
-       cover the QR code. 30 Dec 2026 to 1 Jan 2027 by the screen's own clock; ?nye=1 previews, ?nye=0 hides. */
-    #nyeBar{position:fixed;left:0;right:0;top:0;height:11vh;z-index:5150;display:none;align-items:center;justify-content:center;
-      gap:2vw;background:#152540;border-bottom:.4vh solid #F2C14E;color:#EDF3FC;font:800 4.6vh "Saira","Segoe UI",system-ui,sans-serif;white-space:nowrap}
-    #nyeBar b{color:#F2C14E}
-    #nyeSky{position:fixed;inset:0;width:100%;height:100%;z-index:5160;pointer-events:none;display:none}
-    body.nye #nyeBar{display:flex}
-    body.nye #nyeSky{display:block}
-    body.nye #support{top:11vh}
+    /* seasonal and event banner (padeja-seasons.js): make room for its strip above the campaign */
+    body.padeja-themed #support{top:11vh}
     #fullpage{position:fixed;inset:0;z-index:5000;background:#0a1420;display:none;align-items:center;justify-content:center}
     #fullpage img{width:100%;height:100%;object-fit:contain}
     .spot-name{font-size:5vh;font-weight:900;letter-spacing:-.5px;line-height:1.05}
@@ -209,8 +202,6 @@
   </footer>
   <div id="fullpage"><img src="" alt=""></div>
   <div id="support"><iframe title="Show your support" tabindex="-1"></iframe></div>
-  <div id="nyeBar"><b>HAPPY NEW YEAR</b><span>from Brentwood Padel Club</span></div>
-  <canvas id="nyeSky" aria-hidden="true"></canvas>
   <div id="reconnect">Reconnecting…</div>
 
   <script>//---------------------------------------------------------------------
@@ -2900,55 +2891,28 @@ var qrcode = function() {
     loadAll();
     setInterval(loadAll, REFRESH_MS);
   </script>
+  <script src="padeja-seasons.js?v=1"></script>
   <script>
-    // New Year overlay: turns itself on and off by date, checked every minute, so nobody has to remove it.
+    // Seasonal and event banner. Which one comes from Padeja Admin (Kiosks > Theme); on Automatic the database
+    // picks it by date. Asked every 5 minutes; with no answer the last banner stays. ?theme=easter previews one.
     (function(){
-      const FIRST = '2026-12-30', LAST = '2027-01-01';
-      const force = new URLSearchParams(location.search).get('nye');
-      const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      const sky = document.getElementById('nyeSky'), g = sky.getContext('2d');
-      const COLOURS = ['#F2C14E','#EDF3FC','#3BC8F5','#A98BEE','#3DE39E','#34D6C6'];
-      let timer = null, bursts = [], wait = 0;
-      function today(){
-        const d = new Date();
-        return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2);
-      }
-      function frame(){
-        // half resolution and 20 frames a second: kind to a TV stick
-        const w = Math.round(innerWidth/2), h = Math.round(innerHeight/2);
-        if (sky.width !== w || sky.height !== h){ sky.width = w; sky.height = h; }
-        g.clearRect(0,0,w,h);
-        if (--wait <= 0 && bursts.length < 3){
-          const x = w*(Math.random()*0.5 + 0.02), y = h*(Math.random()*0.35 + 0.05);
-          const colour = COLOURS[Math.floor(Math.random()*COLOURS.length)];
-          const dots = [];
-          for (let i=0;i<28;i++){
-            const a = Math.PI*2*i/28, v = h*(0.006 + Math.random()*0.006);
-            dots.push({x:x, y:y, dx:Math.cos(a)*v, dy:Math.sin(a)*v});
-          }
-          bursts.push({colour:colour, age:0, dots:dots});
-          wait = 14 + Math.floor(Math.random()*20);
-        }
-        bursts = bursts.filter(b => ++b.age < 30);
-        bursts.forEach(b => {
-          g.globalAlpha = Math.max(0, 1 - b.age/30);
-          g.fillStyle = b.colour;
-          b.dots.forEach(p => {
-            p.x += p.dx; p.y += p.dy; p.dy += h*0.00025; p.dx *= 0.96; p.dy *= 0.98;
-            g.fillRect(p.x, p.y, 3, 3);
-          });
-        });
-        g.globalAlpha = 1;
-        g.clearRect(w*0.56, h*0.11, w*0.44, h*0.89);   // the QR code side stays clean so phones can scan it
-      }
-      function check(){
-        const on = force === '1' || (force !== '0' && today() >= FIRST && today() <= LAST);
-        document.body.classList.toggle('nye', on);
-        if (on && !still && !timer) timer = setInterval(frame, 50);
-        if (!on && timer){ clearInterval(timer); timer = null; bursts = []; g.clearRect(0,0,sky.width,sky.height); }
+      const preview = params.get('theme');
+      if (preview !== null){ PadejaSeasons.apply(preview, { club: CLUB_NAME }); return; }
+      if (params.get('club') || CLUB_ID) return;   // only this club's own screen
+      let shown = null;
+      async function check(){
+        try{
+          const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/kiosk_get_club', { method:'POST',
+            headers: Object.assign({ 'Content-Type':'application/json' }, HEADERS),
+            body: JSON.stringify({ p_code:'BRENTWOOD' }) });
+          if (!r.ok) return;
+          const club = await r.json();
+          const theme = (club && club.theme) || 'standard';
+          if (theme !== shown){ shown = theme; PadejaSeasons.apply(theme, { club: CLUB_NAME }); }
+        }catch(e){}
       }
       check();
-      setInterval(check, 60*1000);
+      setInterval(check, 5*60*1000);
     })();
   </script>
 </body>

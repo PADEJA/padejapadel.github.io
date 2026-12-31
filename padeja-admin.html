@@ -274,7 +274,7 @@
         </div>
         <div class="card hidden" id="kThemeCard">
           <h2>Theme</h2>
-          <p class="sub">Automatic shows Christmas 1 Dec to 6 Jan. A theme chosen on a TV itself overrides this. A TV picks up the change next time it opens its home screen.</p>
+          <p class="sub">Automatic follows the seasons, holidays and big events. A theme chosen on a TV itself overrides this. A TV picks up the change next time it opens its home screen.</p>
           <div id="kThemeList"></div>
           <div class="err" id="kThemeMsg"></div>
         </div>
@@ -1264,7 +1264,9 @@ function applyKioskClub(){
 }
 
 // The theme of each club's kiosks. No theme in the overview means the database cannot set one, so the card stays hidden.
-var KIOSK_THEMES = [['auto','Automatic'], ['standard','Standard'], ['christmas','Christmas']];
+var KIOSK_THEMES = [['auto','Automatic'], ['standard','Standard'], ['christmas','Christmas'], ['newyear','New Year'],
+  ['winter','Winter'], ['spring','Spring'], ['easter','Easter'], ['summer','Summer'], ['autumn','Autumn'], ['halloween','Halloween'],
+  ['p1padel','P1 Padel'], ['wimbledon','Wimbledon'], ['worldcup','World Cup'], ['olympics','Olympics']];
 function renderKioskThemes(clubs){
   var list = clubs.filter(function(c){ return c.theme !== undefined; });
   $('kThemeCard').classList.toggle('hidden', !list.length);
