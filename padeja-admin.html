@@ -381,6 +381,18 @@
     <button class="btn sm" id="ePush">Push this version now</button>
     <label class="mini" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="eForce"> even if a match is on screen</label>
   </div>
+  <div class="field" style="margin-bottom:6px"><label>Remote control</label></div>
+  <div style="margin-bottom:14px">
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+      <button class="btn alt sm" id="eShot">Take a screenshot</button>
+      <button class="btn alt sm" id="eRestart">Restart the tablet app</button>
+      <label class="mini" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="eRForce"> restart even if a match is on screen</label>
+    </div>
+    <div class="mini" id="eCmdNote" style="margin-top:6px"></div>
+    <div class="mini" id="eCmds" style="margin-top:8px"></div>
+    <img id="eShotImg" class="hidden" alt="What the tablet is showing" style="width:100%;margin-top:10px;border-radius:10px;border:1px solid var(--border);background:#000">
+    <div class="mini faint" id="eShotAt"></div>
+  </div>
   <div class="field"><label>Notes</label><textarea id="eNotes" rows="2" maxlength="500"></textarea></div>
   <div class="err" id="eMsg"></div>
   <div class="actions">
@@ -752,6 +764,56 @@ function openEdit(id){
   $('eMsg').textContent = ''; $('eMsg').className = 'err'; $('eForce').checked = false;
   fillCourts(); showPair();
   $('editDlg').showModal();
+  openTabletRemote(d);
+}
+
+// ---- remote restart and screenshot (padeja-court-tablet sql/court_commands.sql; tablet app 1.8.0 or later) ----
+// The tablet asks for commands every 30 seconds while the app is running. One not picked up within 10 minutes expires.
+var TABLET_REMOTE_FROM = 14;   // versionCode of 1.8.0
+var TABLET_CMD_STATES = { waiting:['info','Waiting for the tablet'], sent:['info','Tablet is on it'], done:['good','Done'],
+  failed:['bad','Failed'], expired:['warn','Not picked up'], no_answer:['warn','No answer'] };
+function stopTabletRemote(){ if(S.tabletPoll){ clearTimeout(S.tabletPoll); S.tabletPoll = null; } }
+function openTabletRemote(d){
+  stopTabletRemote();
+  var ok = (d.app_version_code || 0) >= TABLET_REMOTE_FROM;
+  $('eShot').disabled = !ok; $('eRestart').disabled = !ok; $('eRForce').disabled = !ok; $('eRForce').checked = false;
+  $('eCmdNote').textContent = ok ? '' : 'Needs tablet app 1.8.0 or later (this one runs ' + (d.app_version_name || 'an older version') + ').';
+  $('eCmds').innerHTML = ''; $('eShotImg').classList.add('hidden'); $('eShotImg').removeAttribute('src'); $('eShotAt').textContent = '';
+  S.tabletShotAt = null;
+  if(ok) loadTabletRemote(d).catch(function(e){ if(S.editing === d) $('eCmdNote').textContent = 'Could not load: ' + e.message; });
+}
+async function loadTabletRemote(d){
+  var r = await Promise.all([ rpc('court_admin_device_commands', { p_device_id: d.id }), rpc('court_admin_screenshot', { p_device_id: d.id }) ]);
+  if(S.editing !== d) return;
+  var cmds = r[0] || [], shot = r[1];
+  $('eCmds').innerHTML = cmds.map(function(c){
+    var st = TABLET_CMD_STATES[c.state] || ['', c.state];
+    return '<div style="margin:3px 0">' + (c.kind === 'restart' ? 'Restart' : 'Screenshot') + ' · ' + esc(ago(c.requested_at)) +
+      ' <span class="chip ' + st[0] + '">' + esc(st[1]) + '</span>' + (c.result ? ' <span class="faint">' + esc(c.result) + '</span>' : '') + '</div>';
+  }).join('');
+  if(shot && shot.image_b64 && shot.taken_at !== S.tabletShotAt){
+    S.tabletShotAt = shot.taken_at;
+    $('eShotImg').src = 'data:image/jpeg;base64,' + shot.image_b64;
+    $('eShotImg').classList.remove('hidden');
+  }
+  if(shot && shot.taken_at) $('eShotAt').textContent = 'Screenshot taken ' + when(shot.taken_at) + '.';
+  // keep checking while something is still on its way
+  var busy = cmds.some(function(c){ return c.state === 'waiting' || c.state === 'sent'; });
+  stopTabletRemote();
+  if(busy && $('editDlg').open) S.tabletPoll = setTimeout(function(){ loadTabletRemote(d).catch(function(){}); }, 5000);
+}
+async function sendTabletCommand(kind){
+  var d = S.editing; if(!d) return;
+  var force = kind === 'restart' && $('eRForce').checked;
+  if(kind === 'restart' && !confirm('Restart the app on "' + deviceLabel(d) + '"?\n\nThe tablet itself does not reboot; the app closes and opens again.' +
+     (force ? ' It will restart even if a match is on screen.' : ' It will not restart while a match is on screen.'))) return;
+  var b = $(kind === 'restart' ? 'eRestart' : 'eShot'); b.disabled = true;
+  try{
+    await rpc('court_admin_send_command', { p_device_id: d.id, p_kind: kind, p_force: force });
+    $('eCmdNote').textContent = 'Sent. The tablet picks it up within about half a minute.';
+    await loadTabletRemote(d);
+  }catch(e){ $('eCmdNote').textContent = 'Could not send: ' + e.message; }
+  b.disabled = false;
 }
 function fillCourts(){
   var club = $('eClub').value, names = {};
@@ -1546,6 +1608,9 @@ function wire(){
   $('eCourt').addEventListener('input', showPair);
   $('devCsv').onclick = downloadCsv; $('eCopy').onclick = copyDetails;
   $('eSave').onclick = saveEdit; $('eDelete').onclick = deleteDevice; $('eCancel').onclick = function(){ $('editDlg').close(); };
+  $('eShot').onclick = function(){ sendTabletCommand('screenshot'); };
+  $('eRestart').onclick = function(){ sendTabletCommand('restart'); };
+  $('editDlg').addEventListener('close', stopTabletRemote);
   $('fleetApply').onclick = applyFleet; $('clubApply').onclick = applyClub;
   $('fleetPush').onclick = function(){ pushNow('fleet', null, $('fleetTarget').value, $('pushForce').checked, 'EVERY tablet'); };
   $('clubPush').onclick = function(){ var c = $('clubTargetClub').value; if(c) pushNow('club', c, $('clubTargetVer').value, $('pushForce').checked, 'every tablet at ' + (S.clubName[c] || 'this club')); };
