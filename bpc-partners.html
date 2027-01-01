@@ -116,6 +116,26 @@
   .dots i.on { background: var(--lime); transform: scale(1.25); }
 
   .loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #b9c7bd; font-size: 18px; }
+  /* Short landscape screens (a TV's 960x540, less the idle display's seasonal strip; court tablets): size
+     everything by height, so the partner fits between the heading and the footer. */
+  @media (max-height: 700px) and (orientation: landscape) {
+    body { padding: 2.5vh 4vw; }
+    header .club { font-size: 3vh; margin: 0 0 .6vh; }
+    header h1 { font-size: 7vh; }
+    header .rule { margin: 1.2vh auto 0; }
+    .stage { margin: 1.5vh 0; }
+    .slide { gap: 1.8vh; }
+    .tile { height: 26vh; width: min(70vw, 80vh); padding: 2.5vh 3vw; }
+    .tile .namemark { font-size: 6vh; }
+    .info .pname { font-size: 5vh; margin: 0 0 1.2vh; }
+    .badge { font-size: 4vh; padding: 1.1vh 3vh; }
+    .subtle { font-size: 2.6vh; margin-top: 1.2vh; }
+    .dots { margin: 0 0 1.5vh; }
+    footer { padding-top: 2vh; }
+    footer .qr { width: 17vh; height: 17vh; padding: 1.2vh; }
+    footer .cta .scan { font-size: 3.6vh; margin: 0 0 .8vh; }
+    footer .cta p { font-size: 2.8vh; }
+  }
 </style>
 </head>
 <body>
