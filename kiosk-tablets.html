@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Padeja · Score on the court tablet</title>
+<!--
+  Clubhouse TV screen encouraging players to score on the tablets on Courts 5 and 6. Shown by the idle display
+  (padeja-display-brentwood.html); it can also be added as a page slide in kiosk-adverts.html.
+  The steps are the court tablet app's "Just Play" and "Generate Session Code" (version 1.6.1): check them when the
+  app's buttons change. The picture is that app with demo names. Colours and fonts: DESIGN.md, clubhouse display.
+-->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira:wght@600;700;800&family=Hanken+Grotesk:wght@400;600;700&display=swap">
+<style>
+  :root{ --bg:#0A111E; --panel2:#152540; --ink:#EDF3FC; --muted:#93A7C2; --brand:#3BC8F5; --gold:#F2C14E; --green:#3DE39E;
+    --display:"Saira","Hanken Grotesk",system-ui,sans-serif; --body:"Hanken Grotesk",system-ui,sans-serif; }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{height:100%;overflow:hidden;color:var(--ink);font-family:var(--body);background:var(--bg)}
+  main{display:flex;align-items:center;gap:3.5vw;height:100vh;padding:5vh 3.5vw;
+    background:radial-gradient(circle at 80% 20%,var(--panel2) 0%,var(--bg) 60%)}
+  .copy{flex:1;min-width:0}
+  .eyebrow{display:inline-block;background:var(--gold);color:var(--bg);font-family:var(--display);font-weight:800;
+    letter-spacing:.2em;font-size:2.6vh;padding:1vh 1.6vw;border-radius:99px}
+  h1{font-family:var(--display);font-size:6.8vh;line-height:1.08;margin:3vh 0 1.6vh;font-weight:800}
+  .lead{font-size:3.1vh;color:var(--muted);line-height:1.4}
+  ol{list-style:none;margin-top:3.5vh}
+  li{display:flex;align-items:center;gap:1.2vw;font-size:3.1vh;line-height:1.3;margin-bottom:2vh}
+  li i{font-style:normal;font-weight:700;width:5.4vh;height:5.4vh;border-radius:50%;background:var(--green);color:var(--bg);
+    display:flex;align-items:center;justify-content:center;flex:none}
+  li b{color:var(--brand)}
+  .names{margin-top:2vh;font-size:2.5vh;line-height:1.45;color:var(--muted)}
+  .names b{color:var(--ink)}
+  .side{flex:none;text-align:center}
+  /* the tablet: the screenshot is 16:10 */
+  .tablet{width:min(51vw,104vh);padding:1.8vh;border-radius:3.6vh;background:var(--bg);border:.4vh solid var(--panel2);
+    box-shadow:0 2.4vh 6vh rgba(0,0,0,.55)}
+  .tablet img{display:block;width:100%;aspect-ratio:16/10;border-radius:1.8vh}
+  .touch{font-family:var(--display);font-size:4vh;font-weight:800;color:var(--gold);margin-top:3vh;letter-spacing:.06em}
+</style>
+</head>
+<body>
+<main>
+  <div class="copy">
+    <span class="eyebrow">COURTS 5 &amp; 6</span>
+    <h1>Score your match on the court tablet</h1>
+    <p class="lead">No phone needed. It keeps the score for you.</p>
+    <ol>
+      <li><i>1</i><span>Tap <b>JUST PLAY</b></span></li>
+      <li><i>2</i><span>Choose Star Point, Golden Point or Advantage</span></li>
+      <li><i>3</i><span>After each point, tap the winning team’s colour</span></li>
+      <li><i>4</i><span>Wrong tap? Press <b>UNDO</b></span></li>
+    </ol>
+    <p class="names">Want your names on it? Tap <b>Generate Session Code</b> and set up the match in <b>Padeja Live</b>.</p>
+  </div>
+  <div class="side">
+    <div class="tablet"><img src="promo/tablet-scoring.png?v=1" alt="The court tablet showing a match being scored"></div>
+    <div class="touch">TRY IT ON YOUR NEXT MATCH</div>
+  </div>
+</main>
+</body>
+</html>
