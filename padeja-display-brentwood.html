@@ -2534,9 +2534,11 @@ var qrcode = function() {
     // While there is a campaign, show nothing but the campaign. Set false to mix it back in with the other boards.
     const SUPPORT_ONLY = true;
     // The court tablet screen and the preferred partners take turns with the other boards, and with the campaign.
-    // Brentwood's own screen only.
+    // Brentwood's own screen only. ?tablet=1 (the court tablets showing this page) leaves out their own how-to.
     const PARTNERS_MS = 30 * 1000;
-    const CLUB_BOARDS = (params.get('club') || CLUB_ID) ? [] : [{ tablets:true }, { partners:true }];
+    const ON_TABLET = params.get('tablet') === '1';
+    const CLUB_BOARDS = (params.get('club') || CLUB_ID) ? []
+      : (ON_TABLET ? [] : [{ tablets:true }]).concat([{ partners:true }]);
     // The GKR Autumn 2026 league has finished: no banner, tables, team spotlights or QR codes for it.
     // Set false to bring them back. A later GKR league has another name and shows as usual.
     const GKR_AUTUMN_FINISHED = true;
@@ -2913,7 +2915,7 @@ var qrcode = function() {
       renderBoard(); setupRotation();
     });
     if (CLUB_BOARDS.length){
-      document.querySelector('#tablets iframe').src = 'kiosk-tablets.html?v=1';
+      if (!ON_TABLET) document.querySelector('#tablets iframe').src = 'kiosk-tablets.html?v=1';
       document.querySelector('#partners iframe').src = 'bpc-partners.html';
     }
     if (SUPPORT_CLUB) document.querySelector('#support iframe').src = 'kiosk-support.html?view=full&name=' + encodeURIComponent(SUPPORT_CLUB);
