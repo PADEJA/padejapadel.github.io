@@ -69,8 +69,11 @@
     /* score-on-the-court-tablet screen (kiosk-tablets.html) */
     #tablets{position:fixed;inset:0;z-index:5100;display:none}
     #tablets iframe{width:100%;height:100%;border:0;display:block}
+    /* preferred partners (bpc-partners.html), one partner at a time */
+    #partners{position:fixed;inset:0;z-index:5100;display:none}
+    #partners iframe{width:100%;height:100%;border:0;display:block}
     /* seasonal and event banner (padeja-seasons.js): make room for its strip above the campaign */
-    body.padeja-themed #support,body.padeja-themed #tablets{top:11vh}
+    body.padeja-themed #support,body.padeja-themed #tablets,body.padeja-themed #partners{top:11vh}
     #fullpage{position:fixed;inset:0;z-index:5000;background:#0a1420;display:none;align-items:center;justify-content:center}
     #fullpage img{width:100%;height:100%;object-fit:contain}
     .spot-name{font-size:5vh;font-weight:900;letter-spacing:-.5px;line-height:1.05}
@@ -206,6 +209,7 @@
   <div id="fullpage"><img src="" alt=""></div>
   <div id="support"><iframe title="Show your support" tabindex="-1"></iframe></div>
   <div id="tablets"><iframe title="Score on the court tablet" tabindex="-1"></iframe></div>
+  <div id="partners"><iframe title="Preferred partners" tabindex="-1"></iframe></div>
   <div id="reconnect">Reconnecting…</div>
 
   <script>//---------------------------------------------------------------------
@@ -2529,12 +2533,18 @@ var qrcode = function() {
     let supportOn = false;
     // While there is a campaign, show nothing but the campaign. Set false to mix it back in with the other boards.
     const SUPPORT_ONLY = true;
-    // The court tablet screen takes turns with the other boards, and with the campaign. Brentwood's own screen only.
-    const TABLET_BOARDS = (params.get('club') || CLUB_ID) ? [] : [{ tablets:true }];
+    // The court tablet screen and the preferred partners take turns with the other boards, and with the campaign.
+    // Brentwood's own screen only.
+    const PARTNERS_MS = 30 * 1000;
+    const CLUB_BOARDS = (params.get('club') || CLUB_ID) ? [] : [{ tablets:true }, { partners:true }];
     // The GKR Autumn 2026 league has finished: no banner, tables, team spotlights or QR codes for it.
     // Set false to bring them back. A later GKR league has another name and shows as usual.
     const GKR_AUTUMN_FINISHED = true;
     const FINISHED_NAME_RE = /GKR Autumn 2026/i;
+    // No league is running: no league tables, spotlights or registration codes, no GKR League sponsor board and no
+    // league wording. Set false when the next league starts. (GKR stays on the Preferred partners page.)
+    const LEAGUES_OFF = true;
+    const LEAGUE_NAME_RE = /league/i;
     // A live board is hidden this many minutes after its last score update. An
     // abandoned/cancelled match stops sending updates, so it drops off on its own.
     // Tune from the URL with ?livemins=N (default 15).
@@ -2585,7 +2595,11 @@ var qrcode = function() {
     const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
     const cap = (s) => s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
 
-    if (GKR_AUTUMN_FINISHED) document.querySelector('.gkr-banner').style.display = 'none';
+    if (GKR_AUTUMN_FINISHED || LEAGUES_OFF) document.querySelector('.gkr-banner').style.display = 'none';
+    if (LEAGUES_OFF){
+      $('clubName').querySelector('small').textContent = 'Live Board';
+      document.querySelector('#boardBody .sm').textContent = 'One moment';
+    }
 
     async function api(path) {
       const res = await fetch(SUPABASE_URL + '/rest/v1/' + path, { headers: HEADERS, cache: 'no-store' });
@@ -2642,7 +2656,7 @@ var qrcode = function() {
       let rows = await api('clubs?name=ilike.'+encodeURIComponent(CLUB_NAME)+'&select=id,name&limit=1');
       if (!rows.length) rows = await api('clubs?name=ilike.'+encodeURIComponent('%'+CLUB_NAME+'%')+'&select=id,name&limit=1');
       if (!rows.length) throw new Error('club-not-found');
-      $('clubName').innerHTML = esc(rows[0].name) + '<small>Live League Board</small>';
+      $('clubName').innerHTML = esc(rows[0].name) + '<small>' + (LEAGUES_OFF ? 'Live Board' : 'Live League Board') + '</small>';
       return rows[0].id;
     }
 
@@ -2675,7 +2689,8 @@ var qrcode = function() {
         const clubId = await resolveClubId();
         const comps = (await api('public_leagues_by_club?main_club_id=eq.'+encodeURIComponent(clubId)+'&select=*'))
           .filter(c => !EXCLUDE_TOURNAMENT_IDS.has(c.id) && !EXCLUDE_NAME_RE.test(c.name||''))
-          .filter(c => !(GKR_AUTUMN_FINISHED && FINISHED_NAME_RE.test(c.name||'')));
+          .filter(c => !(GKR_AUTUMN_FINISHED && FINISHED_NAME_RE.test(c.name||'')))
+          .filter(c => !(LEAGUES_OFF && LEAGUE_NAME_RE.test(c.name||'')));
         const compIds = comps.map(c=>c.id);
 
         const nb = [], nu = [];
@@ -2714,10 +2729,11 @@ var qrcode = function() {
           });
         });
         boards = nb.concat(spotlights);
-        SPONSORS.forEach(sp => boards.push({ sponsor:true, name:sp.name, logo:sp.logo }));
+        SPONSORS.filter(sp => !(LEAGUES_OFF && /gkr/i.test(sp.logo)))
+          .forEach(sp => boards.push({ sponsor:true, name:sp.name, logo:sp.logo }));
         PROMO_SLIDES.forEach(src => boards.push({ slide:true, src }));
         FULLPAGE_SLIDES.forEach(src => boards.push({ fullpage:true, src }));
-        TABLET_BOARDS.forEach(b => boards.push(b));
+        CLUB_BOARDS.forEach(b => boards.push(b));
         // (The old auto-generated app-download board is replaced by the branded
         //  download slide above, so it is no longer added to the rotation.)
         baseBoards = boards;
@@ -2768,12 +2784,13 @@ var qrcode = function() {
     }
 
     function renderBoard(){
-      if (!boards.length){ showBoardState('No live league tables yet','Standings appear here once matches are played at this club.'); renderDots(); return; }
+      if (!boards.length){ showBoardState(LEAGUES_OFF ? 'Welcome' : 'No live league tables yet', LEAGUES_OFF ? 'Enjoy your game.' : 'Standings appear here once matches are played at this club.'); renderDots(); return; }
       const b = boards[idx % boards.length];
       const fp = document.getElementById('fullpage');
       document.getElementById('support').style.display = b.support ? 'block' : 'none';
       document.getElementById('tablets').style.display = b.tablets ? 'block' : 'none';
-      if (b.support || b.tablets){ if (fp) fp.style.display = 'none'; renderDots(); return; }
+      document.getElementById('partners').style.display = b.partners ? 'block' : 'none';
+      if (b.support || b.tablets || b.partners){ if (fp) fp.style.display = 'none'; renderDots(); return; }
       if (b.fullpage){
         if (fp){ fp.querySelector('img').src = b.src; fp.style.display = 'flex'; }
         renderDots(); return;
@@ -2870,14 +2887,15 @@ var qrcode = function() {
     }
     function setupRotation(){
       if (rotateTimer || boards.length<=1) return;
-      const hold = boards[idx % boards.length].support ? SUPPORT_MS : ROTATE_MS;
+      const now = boards[idx % boards.length];
+      const hold = now.support ? SUPPORT_MS : now.partners ? PARTNERS_MS : ROTATE_MS;
       rotateTimer = setTimeout(()=>{ rotateTimer=null; idx=(idx+1)%boards.length; renderBoard(); setupRotation(); }, hold);
     }
 
     let baseBoards = [];
     function withSupport(list){
       if (!supportOn) return list;
-      if (SUPPORT_ONLY) return [{ support:true }].concat(TABLET_BOARDS);
+      if (SUPPORT_ONLY) return [{ support:true }].concat(CLUB_BOARDS);
       const out = [];
       list.forEach((b,i)=>{ if (i % SUPPORT_EVERY === 0) out.push({ support:true }); out.push(b); });
       return out.length ? out : [{ support:true }];
@@ -2894,7 +2912,10 @@ var qrcode = function() {
       if (!boards.length) { document.getElementById('support').style.display = 'none'; return; }
       renderBoard(); setupRotation();
     });
-    if (TABLET_BOARDS.length) document.querySelector('#tablets iframe').src = 'kiosk-tablets.html?v=1';
+    if (CLUB_BOARDS.length){
+      document.querySelector('#tablets iframe').src = 'kiosk-tablets.html?v=1';
+      document.querySelector('#partners iframe').src = 'bpc-partners.html';
+    }
     if (SUPPORT_CLUB) document.querySelector('#support iframe').src = 'kiosk-support.html?view=full&name=' + encodeURIComponent(SUPPORT_CLUB);
 
     loadAll();
